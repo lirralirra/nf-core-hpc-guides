@@ -10,20 +10,33 @@
 # #SBATCH --mail-user=you@adelaide.edu.au
 set -euo pipefail
 
+CONFIG="${CONFIG:-configs/configure.yaml}"
+get_config() {
+  [[ -f "$CONFIG" ]] || return 0
+  awk -F': *' -v key="$1" '$1 == key { v=$2; gsub(/^["'"'"']+|["'"'"']+$/, "", v); print v; exit }' "$CONFIG"
+}
+
+PIPELINE_VERSION="${PIPELINE_VERSION:-$(get_config pipeline_version)}"
 PIPELINE_VERSION="${PIPELINE_VERSION:-4.2.0}"
+PROFILE="${PROFILE:-$(get_config profile)}"
 PROFILE="${PROFILE:-singularity}"
-PROTOCOL="${PROTOCOL:-10XV3}"
-ALIGNER="${ALIGNER:-simpleaf}"
+PARAMS_FILE="${PARAMS_FILE:-$(get_config params_file)}"
 PARAMS_FILE="${PARAMS_FILE:-configs/scrnaseq_params.yaml}"
+NF_CONFIG="${NF_CONFIG:-$(get_config nextflow_config)}"
 NF_CONFIG="${NF_CONFIG:-nextflow.config}"
+WORKDIR="${WORKDIR:-$(get_config workdir)}"
 WORKDIR="${WORKDIR:-work/scrnaseq}"
+CACHE_DIR="${CACHE_DIR:-$(get_config cache_dir)}"
 CACHE_DIR="${CACHE_DIR:-$PWD/singularity_cache}"
+NEXTFLOW_MODULE="${NEXTFLOW_MODULE:-$(get_config nextflow_module)}"
+NEXTFLOW_MODULE="${NEXTFLOW_MODULE:-Nextflow/25.10.2}"
+APPTAINER_MODULE="${APPTAINER_MODULE:-$(get_config apptainer_module)}"
+APPTAINER_MODULE="${APPTAINER_MODULE:-Apptainer/1.2.5-GCCcore-12.3.0}"
 
 mkdir -p logs "$CACHE_DIR"
-
 module purge 2> /dev/null || true
-module load Nextflow/25.10.2 2> /dev/null || true
-module load Apptainer/1.2.5-GCCcore-12.3.0 2> /dev/null || true
+module load "$NEXTFLOW_MODULE" 2> /dev/null || true
+module load "$APPTAINER_MODULE" 2> /dev/null || true
 
 export NXF_OPTS="${NXF_OPTS:--Xms1g -Xmx4g}"
 export NXF_APPTAINER_CACHEDIR="${NXF_APPTAINER_CACHEDIR:-$CACHE_DIR}"
@@ -35,19 +48,23 @@ if ! command -v nextflow > /dev/null 2>&1; then
   exit 1
 fi
 
-[[ -f "$PARAMS_FILE" ]] || {
+if [[ ! -f "$PARAMS_FILE" ]]; then
   echo "ERROR: params file not found: $PARAMS_FILE" >&2
-  echo "Copy templates/scrnaseq_params.yaml to configs/ and edit paths first." >&2
+  echo "Run: bash scripts/configure.sh" >&2
   exit 1
-}
+fi
 
 cmd=(nextflow run nf-core/scrnaseq
   -r "$PIPELINE_VERSION"
   -profile "$PROFILE"
   -params-file "$PARAMS_FILE"
-  --protocol "$PROTOCOL"
-  --aligner "$ALIGNER"
   -work-dir "$WORKDIR")
+
+PROTOCOL="${PROTOCOL:-$(get_config protocol)}"
+PROTOCOL="${PROTOCOL:-10XV3}"
+ALIGNER="${ALIGNER:-$(get_config aligner)}"
+ALIGNER="${ALIGNER:-simpleaf}"
+cmd+=(--protocol "$PROTOCOL" --aligner "$ALIGNER")
 
 if [[ -f "$NF_CONFIG" ]]; then
   cmd+=(-c "$NF_CONFIG")
@@ -58,15 +75,14 @@ has_resume=false
 for arg in "${extra_args[@]}"; do
   [[ "$arg" == "-resume" ]] && has_resume=true
 done
-
 if [[ "$has_resume" == false ]]; then
   cmd+=(-resume)
 fi
-
 cmd+=("${extra_args[@]}")
 
-printf 'Running command:\n'
+printf 'Running command:
+'
 printf ' %q' "${cmd[@]}"
-printf '\n'
-
+printf '
+'
 "${cmd[@]}" 2>&1 | tee "logs/scrnaseq_$(date +%Y%m%d_%H%M%S).log"

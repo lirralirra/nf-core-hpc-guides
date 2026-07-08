@@ -1,3 +1,3 @@
-# logs/
+# Logs
 
-Run logs go here.
+Runtime logs from upload, validation, Nextflow, and download helper scripts are written here.

@@ -1,3 +1,3 @@
-# docs/
+# Project docs
 
-Reproducibility notes go here.
+Keep project-specific notes, design decisions, and reference metadata here.

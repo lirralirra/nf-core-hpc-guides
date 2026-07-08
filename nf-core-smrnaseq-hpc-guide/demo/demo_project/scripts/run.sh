@@ -3,48 +3,58 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=8GB
-#SBATCH --time=48:00:00
+#SBATCH --time=72:00:00
 #SBATCH -p batch
 # #SBATCH --account=<account>
 # #SBATCH --mail-type=ALL
 # #SBATCH --mail-user=you@adelaide.edu.au
 set -euo pipefail
 
+CONFIG="${CONFIG:-configs/configure.yaml}"
+get_config() {
+  [[ -f "$CONFIG" ]] || return 0
+  awk -F': *' -v key="$1" '$1 == key { v=$2; gsub(/^["'"'"']+|["'"'"']+$/, "", v); print v; exit }' "$CONFIG"
+}
+
+PIPELINE_VERSION="${PIPELINE_VERSION:-$(get_config pipeline_version)}"
 PIPELINE_VERSION="${PIPELINE_VERSION:-2.4.1}"
+CONTAINER_PROFILE="${CONTAINER_PROFILE:-$(get_config container_profile)}"
 CONTAINER_PROFILE="${CONTAINER_PROFILE:-singularity}"
-PROTOCOL_PROFILE="${PROTOCOL_PROFILE:-}"
+PROTOCOL_PROFILE="${PROTOCOL_PROFILE:-$(get_config protocol_profile)}"
+PROTOCOL_PROFILE="${PROTOCOL_PROFILE:-illumina}"
+PARAMS_FILE="${PARAMS_FILE:-$(get_config params_file)}"
 PARAMS_FILE="${PARAMS_FILE:-configs/smrnaseq_params.yaml}"
+NF_CONFIG="${NF_CONFIG:-$(get_config nextflow_config)}"
 NF_CONFIG="${NF_CONFIG:-nextflow.config}"
+WORKDIR="${WORKDIR:-$(get_config workdir)}"
 WORKDIR="${WORKDIR:-work/smrnaseq}"
+CACHE_DIR="${CACHE_DIR:-$(get_config cache_dir)}"
 CACHE_DIR="${CACHE_DIR:-$PWD/singularity_cache}"
+NEXTFLOW_MODULE="${NEXTFLOW_MODULE:-$(get_config nextflow_module)}"
+NEXTFLOW_MODULE="${NEXTFLOW_MODULE:-Nextflow/25.10.2}"
+APPTAINER_MODULE="${APPTAINER_MODULE:-$(get_config apptainer_module)}"
+APPTAINER_MODULE="${APPTAINER_MODULE:-Apptainer/1.2.5-GCCcore-12.3.0}"
 
 mkdir -p logs "$CACHE_DIR"
-
 module purge 2> /dev/null || true
-module load Nextflow/25.10.2 2> /dev/null || true
-module load Apptainer/1.2.5-GCCcore-12.3.0 2> /dev/null || true
+module load "$NEXTFLOW_MODULE" 2> /dev/null || true
+module load "$APPTAINER_MODULE" 2> /dev/null || true
 
 export NXF_OPTS="${NXF_OPTS:--Xms1g -Xmx4g}"
 export NXF_APPTAINER_CACHEDIR="${NXF_APPTAINER_CACHEDIR:-$CACHE_DIR}"
 export NXF_SINGULARITY_CACHEDIR="${NXF_SINGULARITY_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
 export APPTAINER_CACHEDIR="${APPTAINER_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
 
-if [[ -z "$PROTOCOL_PROFILE" ]]; then
-  echo "ERROR: set PROTOCOL_PROFILE, e.g. PROTOCOL_PROFILE=illumina sbatch scripts/run.sh" >&2
-  echo "Known nf-core/smrnaseq examples include illumina, nextflex, qiaseq, and cats." >&2
-  exit 1
-fi
-
 if ! command -v nextflow > /dev/null 2>&1; then
   echo "ERROR: nextflow not found in PATH. Load Nextflow before running." >&2
   exit 1
 fi
 
-[[ -f "$PARAMS_FILE" ]] || {
+if [[ ! -f "$PARAMS_FILE" ]]; then
   echo "ERROR: params file not found: $PARAMS_FILE" >&2
-  echo "Copy templates/smrnaseq_params.yaml to configs/ and edit paths first." >&2
+  echo "Run: bash scripts/configure.sh" >&2
   exit 1
-}
+fi
 
 cmd=(nextflow run nf-core/smrnaseq
   -r "$PIPELINE_VERSION"
@@ -61,15 +71,14 @@ has_resume=false
 for arg in "${extra_args[@]}"; do
   [[ "$arg" == "-resume" ]] && has_resume=true
 done
-
 if [[ "$has_resume" == false ]]; then
   cmd+=(-resume)
 fi
-
 cmd+=("${extra_args[@]}")
 
-printf 'Running command:\n'
+printf 'Running command:
+'
 printf ' %q' "${cmd[@]}"
-printf '\n'
-
+printf '
+'
 "${cmd[@]}" 2>&1 | tee "logs/smrnaseq_$(date +%Y%m%d_%H%M%S).log"
