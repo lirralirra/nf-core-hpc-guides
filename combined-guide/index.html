@@ -23,8 +23,8 @@
       --methyl: #c6861f;
       --smrna: #158f8a;
       --scrna: #2474c6;
-      --edge: 12px;
-      --gap: 8px;
+      --edge: 6px;
+      --gap: 4px;
     }
 
     * {
@@ -55,7 +55,7 @@
       grid-template-columns: 1.55fr .54fr .9fr 1.18fr .48fr 1.36fr .72fr .64fr 1.3fr .52fr .96fr 1.44fr .6fr;
       grid-template-rows: .7fr 1.28fr .44fr 1.04fr .62fr 1.32fr .5fr 1.1fr .78fr;
       grid-template-areas:
-        "mast mast mast mast yel  cut  cut  cut  cut  cut  paper paper red"
+        "mast mast mast mast mast mast mast mast mast mast mast mast mast"
         "rna  rna  rna  rna  yel  cut  cut  cut  cut  cut  paper paper red"
         "rna  rna  rna  rna  yel  cut  cut  cut  cut  cut  sm   sm   sm"
         "rna  rna  rna  rna  w1   w1   w1   blue atac atac sm   sm   sm"
@@ -157,11 +157,12 @@
 
     .hub-title {
       margin: 0;
-      max-width: 18ch;
-      font-size: clamp(1rem, 1.55vw, 1.85rem);
+      max-width: none;
+      font-size: clamp(1.1rem, 2vw, 2.25rem);
       font-weight: 920;
-      line-height: .94;
+      line-height: .98;
       letter-spacing: -.025em;
+      white-space: nowrap;
     }
 
     .hub-subtitle {
@@ -188,6 +189,7 @@
       font-weight: 920;
       line-height: .9;
       letter-spacing: 0;
+      white-space: nowrap;
     }
 
     .soon .title {
@@ -195,8 +197,10 @@
     }
 
     .t-rnasplice .title {
-      font-size: clamp(1rem, 1.55vw, 1.85rem);
-      overflow-wrap: anywhere;
+      font-size: clamp(1.02rem, 1.72vw, 2.08rem);
+      letter-spacing: -.015em;
+      white-space: normal;
+      overflow-wrap: normal;
     }
 
     .t-rnasplice .detail p {
@@ -206,7 +210,7 @@
     .t-rnasplice .enter {
       margin-top: 10px;
       padding: 10px 14px;
-      font-size: .82rem;
+      font-size: clamp(.86rem, .94vw, 1rem);
     }
 
     .kicker {
@@ -261,10 +265,10 @@
     }
 
     .t-smrna .detail p {
-      max-width: 30ch;
+      max-width: 34ch;
       white-space: normal;
-      font-size: clamp(.68rem, .72vw, .84rem);
-      line-height: 1.25;
+      font-size: clamp(.72rem, .8vw, .9rem);
+      line-height: 1.28;
     }
 
     .t-smrna .title {
@@ -375,7 +379,7 @@
       font-size: clamp(.84rem, .94vw, 1.06rem);
       font-weight: 920;
       line-height: 1.05;
-      overflow-wrap: anywhere;
+      overflow-wrap: normal;
     }
 
     .entry-action {
@@ -587,13 +591,7 @@
       <div class="cell guide t-rna" role="group" aria-label="RNA-seq guide group">
         <span class="title">RNA-seq</span>
         <div class="detail">
-          <p>Expression analysis entry point, with differentialabundance available as its reproducible downstream statistics workflow.</p>
-          <div class="chips" aria-label="RNA-seq guide topics">
-            <span class="chip">QC</span>
-            <span class="chip">Align</span>
-            <span class="chip">Quantify</span>
-            <span class="chip">differentialabundance</span>
-          </div>
+          <p>Gene expression, differential expression, PCA, enrichment, gene-level exploration.</p>
           <div class="rna-entry-actions" aria-label="RNA-seq related guide entries">
             <a class="enter primary-enter" href="../nf-core-rnaseq-hpc-guide/index.html#before-you-start" aria-label="Open the RNA-seq guide">
               <span class="entry-label">Core workflow</span>
@@ -612,78 +610,47 @@
       <a class="cell guide t-cut" href="../nf-core-cutandrun-hpc-guide/index.html#before-you-start" aria-label="Open the CUT and Run guide">
         <span class="title">CUT&amp;RUN</span>
         <div class="detail">
-          <p>Protein-DNA binding, peaks, coverage tracks, and MultiQC summaries through nf-core/cutandrun.</p>
-          <div class="chips" aria-label="CUT and Run guide topics">
-            <span class="chip">QC</span>
-            <span class="chip">Align</span>
-            <span class="chip">Peaks</span>
-            <span class="chip">Coverage</span>
-          </div>
+          <p>Protein-DNA binding, histone marks, transcription factor targets, peak annotation.</p>
           <span class="enter">Enter</span>
         </div>
       </a>
 
       <a class="cell guide t-atac" href="../nf-core-atacseq-hpc-guide/index.html#before-you-start" aria-label="Open the ATAC-seq guide">
         <span class="title">ATAC-seq</span>
-        <span class="kind">Chromatin accessibility</span>
         <div class="detail">
-          <p>Open chromatin peaks with BWA, MACS2, HOMER annotation, TSS enrichment, and fragment-size QC.</p>
-          <div class="chips">
-            <span class="chip">BWA</span>
-            <span class="chip">MACS2</span>
-            <span class="chip">TSS QC</span>
-          </div>
+          <p>Chromatin accessibility, open regulatory regions, motif enrichment.</p>
           <span class="enter">Enter</span>
         </div>
       </a>
 
       <a class="cell guide t-methyl" href="../nf-core-methylseq-hpc-guide/index.html#before-you-start" aria-label="Open the methylseq guide">
         <span class="title">Methyl-seq</span>
-        <span class="kind">DNA methylation</span>
         <div class="detail">
-          <p>Bisulfite alignment and methylation calls for plant epigenetics projects.</p>
-          <div class="chips">
-            <span class="chip">Bismark</span>
-            <span class="chip">TAPS</span>
-            <span class="chip">CHH</span>
-          </div>
+          <p>DNA methylation patterns, epigenetic regulation, differential methylation.</p>
           <span class="enter">Enter</span>
         </div>
       </a>
 
       <a class="cell guide t-smrna" href="../nf-core-smrnaseq-hpc-guide/index.html#before-you-start" aria-label="Open the smRNA-seq guide">
         <span class="title">smRNA-seq</span>
-        <span class="kind">miRNA · siRNA · phasiRNA</span>
         <div class="detail">
-          <p>Small RNA QC, miRNA/isomiR, and plant siRNA first pass.</p>
-          <div class="chips">
-            <span class="chip">miRNA</span>
-            <span class="chip">siRNA</span>
-            <span class="chip">21/24 nt</span>
-          </div>
+          <p>miRNA and small RNA profiling, regulatory RNA discovery.</p>
           <span class="enter">Enter</span>
         </div>
       </a>
 
       <a class="cell guide t-rnasplice" href="../nf-core-rnasplice-hpc-guide/index.html#before-you-start" aria-label="Open the rnasplice guide">
-        <span class="title">rnasplice</span>
-        <span class="kind">Alternative splicing</span>
+        <span class="title">Alternative splicing</span>
         <div class="detail">
-          <p>Exon, transcript, and event-level splicing analysis.</p>
+          <p>Isoform usage, exon skipping, splicing changes between condition.</p>
           <span class="enter">Enter</span>
         </div>
       </a>
 
       <a class="cell guide t-scrna" href="../nf-core-scrnaseq-hpc-guide/index.html#before-you-start" aria-label="Open the scRNA-seq guide">
         <span class="title">scRNA-seq</span>
-        <span class="kind">Single-cell expression</span>
         <div class="detail">
-          <p>Cell-level expression workflow, positioned as the single-cell extension of the RNA-seq guide.</p>
-          <div class="chips">
-            <span class="chip">cells</span>
-            <span class="chip">clusters</span>
-            <span class="chip">markers</span>
-          </div>
+          <p>Single-cell expression, cell clusters, marker genes, trajectory analysis.</p>
           <span class="enter">Enter</span>
         </div>
       </a>
