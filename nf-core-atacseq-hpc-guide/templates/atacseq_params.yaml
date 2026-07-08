@@ -1,0 +1,14 @@
+---
+input: "input/atacseq_samplesheet.csv"
+outdir: "results/atacseq"
+fasta: "input/reference/genome.fa"
+gtf: "input/annotation/genes.gtf"
+read_length: 150
+igenomes_ignore: true
+
+# Set true only when samplesheet includes control/control_replicate columns.
+with_control: false
+
+# Optional: provide a species/build-specific blacklist BED if available.
+blacklist: ""
+save_reference: true

@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documents - CUT&amp;Run HPC Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand">
+      <div class="nav-title">CUT&amp;Run HPC Guide</div>
+      <div class="nav-subtitle">From FASTQ to peaks and coverage tracks using the nf-core/cutandrun pipeline on Phoenix.</div>
+    </div>
+    <div class="nav-links">
+      <a href="index.html#before-you-start">Workflow</a>
+      <a class="active" href="documents.html">Documents</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav>
+
+  <main class="text-page">
+    <section class="text-hero">
+      <h1>Documents</h1>
+      <p>A lightweight knowledge hub for the CUT&amp;Run HPC runner, nf-core/cutandrun, validation, auto-fix, resume, outputs, and troubleshooting.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Knowledge Hub Map</h2>
+      <p>Use this page as a quick reference when you want the details behind the workflow cards.</p>
+      <ul>
+        <li><strong>nf-core/cutandrun Pipeline:</strong> official pipeline role, inputs, major processing stages, outputs, and reference links.</li>
+        <li><strong>What Each Step Does:</strong> how the seven workflow steps connect from project setup to downloaded results.</li>
+        <li><strong>Choose Run Options:</strong> peak caller, normalisation mode, and IgG control — when each default fits.</li>
+        <li><strong>Spike-in and normalisation:</strong> why CUT&amp;Tag uses a spike-in genome and when to switch to CPM.</li>
+        <li><strong>Samplesheet Format:</strong> the exact nf-core/cutandrun CSV format, columns, and an example.</li>
+        <li><strong>Annotation (GTF vs GFF3):</strong> cutandrun expects a GTF; how to convert a GFF3.</li>
+        <li><strong>Validation and recovery:</strong> what Smoke Test, One Sample Run, auto-fix, logs, and resume are meant to protect.</li>
+        <li><strong>Next steps:</strong> which output files to open first, and where downstream analysis begins.</li>
+        <li><strong>FAQ:</strong> short answers to beginner questions, collected at the end of this page.</li>
+      </ul>
+    </section>
+
+    <section class="content-card pipeline-reference-card" id="nf-core-pipeline">
+      <h2>nf-core/cutandrun Pipeline</h2>
+      <p><strong>This guide targets nf-core/cutandrun v3.2.2.</strong> Every run is pinned to this version with <code>nextflow run nf-core/cutandrun -r 3.2.2</code> (set via <code>pipeline_version</code> in <code>configs/configure.yaml</code>), so the commands, parameters, and outputs described here match the official 3.2.2 documentation.</p>
+      <p>nf-core/cutandrun is the official nf-core pipeline for CUT&amp;RUN and CUT&amp;TAG data. It is built with Nextflow and starts from FASTQ files, then runs quality control, trimming, Bowtie2 alignment to the target and a spike-in genome, filtering and de-duplication, normalisation, bigWig coverage tracks, peak calling, reporting, and pipeline metadata capture.</p>
+
+      <div class="pipeline-flow" aria-label="Simple nf-core/cutandrun flow">
+        <div>
+          <h3>Inputs</h3>
+          <p>FASTQ files + samplesheet (group/replicate/control) + genome FASTA + GTF + spike-in FASTA</p>
+        </div>
+        <div>
+          <h3>Pipeline</h3>
+          <p>QC → trim → Bowtie2 (target + spike-in) → filter/dedup → normalise → bigWig → SEACR/MACS2 peaks → consensus → reports</p>
+        </div>
+        <div>
+          <h3>Outputs</h3>
+          <p>peaks, consensus peaks, coverage tracks, deepTools/MultiQC QC, IGV session, logs, software versions, and reproducibility metadata.</p>
+        </div>
+      </div>
+
+      <div class="pipeline-stage-list" aria-label="Pipeline stage details">
+        <div>
+          <h3>QC + trimming</h3>
+          <p>FastQC checks raw read quality; Trim Galore removes adapters and low-quality ends. This catches adapter contamination and poor reads before alignment.</p>
+        </div>
+        <div>
+          <h3>Bowtie2 alignment</h3>
+          <p>Aligns reads to the target genome and to the spike-in genome. Bowtie2 is the fixed aligner in cutandrun; the spike-in counts feed normalisation.</p>
+        </div>
+        <div>
+          <h3>Filter + normalise</h3>
+          <p>Filters low-quality and duplicate reads, then scales fragments using spike-in (default), CPM, RPKM, BPM, or None, producing bigWig tracks.</p>
+        </div>
+        <div>
+          <h3>Peak calling</h3>
+          <p>SEACR (default) and/or MACS2 call enriched regions, using the IgG control where provided, then build per-group consensus peaks across replicates.</p>
+        </div>
+        <div>
+          <h3>Reporting</h3>
+          <p>deepTools sample-correlation and TSS/peak heatmaps when generated, peak QC (incl. FRiP), and an IGV session for browsing tracks and peaks.</p>
+        </div>
+        <div>
+          <h3>MultiQC report</h3>
+          <p>Collects QC and pipeline metrics into one HTML report. Open this first after a run to review read, alignment, spike-in, and peak metrics.</p>
+        </div>
+      </div>
+
+      <div class="official-link-grid" aria-label="Official nf-core/cutandrun references">
+        <a href="https://nf-co.re/cutandrun">Official nf-core/cutandrun page</a>
+        <a href="https://nf-co.re/cutandrun/3.2.2/docs/usage/">Usage documentation</a>
+        <a href="https://nf-co.re/cutandrun/3.2.2/parameters/">Parameters</a>
+        <a href="https://nf-co.re/cutandrun/3.2.2/docs/output/">Output documentation</a>
+        <a href="https://github.com/nf-core/cutandrun">GitHub repository</a>
+      </div>
+
+      <p class="reference-note">This guide is not a replacement for the official nf-core/cutandrun documentation. It is a beginner-friendly Phoenix wrapper that helps users prepare inputs, validate configuration, run safely on Phoenix, resume failed jobs, and download results.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>What Each Step Does</h2>
+      <ol>
+        <li><strong>Initial Project:</strong> start from one reusable project template.</li>
+        <li><strong>Prepare &amp; Validate Inputs:</strong> create the samplesheet scaffold and validate FASTQ, reference, GTF, spike-in, and project files locally.</li>
+        <li><strong>Pipeline Configure:</strong> set peak caller, normalisation, and control in <code>configs/configure.yaml</code>.</li>
+        <li><strong>Upload to Phoenix:</strong> transfer the prepared project folder with resume-safe rsync.</li>
+        <li><strong>Preflight Validation:</strong> run Smoke Test and One Sample Run on Phoenix before the full analysis.</li>
+        <li><strong>Run &amp; Monitor:</strong> launch the full nf-core/cutandrun workflow and monitor progress.</li>
+        <li><strong>Download Results:</strong> retrieve peaks, tracks, reports, logs, and summaries locally.</li>
+      </ol>
+    </section>
+
+    <section class="content-card" id="choose-pipeline-mode">
+      <h2>Choose Run Options</h2>
+      <p>The aligner is always <strong>Bowtie2</strong> in nf-core/cutandrun. The choices that matter most are the peak caller, the normalisation mode, whether an IgG control is used, and how duplicate reads are handled.</p>
+      <h3>Peak caller (<code>--peakcaller</code>)</h3>
+      <ul>
+        <li><code>seacr</code> &mdash; the default. SEACR was built for the sparse, low-background signal of CUT&amp;Tag/CUT&amp;RUN and works well with an IgG control.</li>
+        <li><code>macs2</code> &mdash; the classic ChIP-style caller. It needs an effective genome size (<code>--macs_gsize</code>) when no iGenomes reference is used.</li>
+        <li><code>seacr,macs2</code> &mdash; run both. The first listed is the primary caller used downstream; the second is also written to the results.</li>
+      </ul>
+      <h3>Normalisation (<code>--normalisation_mode</code>)</h3>
+      <ul>
+        <li><code>Spikein</code> &mdash; the default. Scales each sample by its spike-in read count; best when the spike-in is consistent across samples.</li>
+        <li><code>CPM</code> / <code>RPKM</code> / <code>BPM</code> &mdash; read-depth normalisation that does not rely on a spike-in. Use <code>CPM</code> if your spike-in is unreliable or absent.</li>
+        <li><code>None</code> &mdash; no normalisation (raw coverage).</li>
+      </ul>
+      <h3>IgG control (<code>--use_control</code>)</h3>
+      <p>On by default. With a control group referenced in the samplesheet's <code>control</code> column, peaks are called against background. Turn it off (<code>--use_control false</code>) only when you have no control; SEACR then uses a signal-fraction threshold instead.</p>
+      <h3>Duplicate reads (<code>--dedup_target_reads</code>)</h3>
+      <p>nf-core/cutandrun's official default deduplicates control reads only. That preserves possible real target pileup, which is important for CUT&amp;Tag. This guide records <code>dedup_target_reads: true</code> as the conservative default for control-aware plant CUT&amp;Tag projects, so target and control use the same duplicate policy. If your target libraries are high quality and you intentionally want the official default, set <code>dedup_target_reads: false</code> before running.</p>
+      <p>Always interpret this setting with QC: target deduplication can reduce true signal, but inconsistent target/control deduplication can distort control-aware peak calling when the control has very high duplication.</p>
+      <h3>SEACR and MACS2 details</h3>
+      <p>The template keeps the main nf-core 3.2.2 defaults explicit: <code>igg_scale_factor: 0.5</code>, <code>seacr_norm: non</code>, <code>seacr_stringent: stringent</code>, <code>macs2_qvalue: 0.01</code>, and <code>macs2_narrow_peak: true</code>. For non-iGenomes plant genomes, set <code>macs_gsize</code> when using MACS2.</p>
+      <h3>deepTools heatmaps</h3>
+      <p>MultiQC is the summary QC report; it is not the same as the peak-centered heatmap/profile figures often shown in CUT&amp;Tag papers. Those figures come from deepTools matrix + heatmap/profile steps. The template keeps heatmaps on by default (<code>skip_heatmaps: false</code>) but avoids the all-samples matrix by default (<code>dt_calc_all_matrix: false</code>) to reduce memory use on large genomes. For very large projects, set <code>skip_heatmaps: true</code> and generate selected heatmaps later from bigWig tracks and peak BED files.</p>
+      <p>Resource settings are estimated from genome size and sample count. Large genomes and many samples generally need more memory, CPU, and walltime, especially for the Bowtie2 index build and alignment.</p>
+    </section>
+
+    <section class="content-card" id="spikein">
+      <h2>Spike-in and normalisation</h2>
+      <p>CUT&amp;Tag uses a pAG-Tn5 enzyme that carries over a small, reproducible amount of <em>E. coli</em> DNA. Because that carryover is roughly proportional across samples, aligning to the spike-in genome and scaling by its read count lets you compare samples on the same footing &mdash; this is <code>Spikein</code> normalisation, the cutandrun default.</p>
+      <p>nf-core/cutandrun aligns to a spike-in genome on <strong>every</strong> run (E. coli K12 MG1655 by default). On Phoenix compute nodes there is no internet, so this guide ships a local spike-in FASTA at <code>input/spikein/ecoli_K12_MG1655.fa</code> and passes it with <code>--spikein_fasta</code>. Download it once (e.g. the E. coli K-12 MG1655 / U00096.3 genome from Ensembl Bacteria or NCBI) and place it there.</p>
+      <p>If your protocol has no reliable spike-in, set <code>normalisation_mode: CPM</code> in <code>configs/configure.yaml</code>. CPM normalises by sequencing depth and does not depend on the spike-in counts.</p>
+    </section>
+
+    <section class="content-card" id="samplesheet-format">
+      <h2>Samplesheet Format (nf-core/cutandrun)</h2>
+      <p>nf-core/cutandrun reads a CSV samplesheet with this <strong>exact</strong> header:</p>
+      <pre>group,replicate,fastq_1,fastq_2,control</pre>
+      <ul>
+        <li><strong>group</strong> &mdash; the antibody/target name (or the control name). Use only letters, numbers, dot, underscore, or hyphen (no spaces or commas). Rows that share a group are biological replicates.</li>
+        <li><strong>replicate</strong> &mdash; an integer (1, 2, 3 …) identifying the replicate within a group.</li>
+        <li><strong>fastq_1</strong> &mdash; path to the R1 FASTQ. Must be <strong>gzipped</strong> (<code>.fastq.gz</code> or <code>.fq.gz</code>).</li>
+        <li><strong>fastq_2</strong> &mdash; path to the R2 FASTQ (gzipped). CUT&amp;Tag is normally paired-end.</li>
+        <li><strong>control</strong> &mdash; the <em>group name</em> of the IgG/control sample used to normalise this target's peaks. Leave blank for control rows (or for all rows when running with <code>use_control</code> off).</li>
+      </ul>
+      <p>Example &mdash; a histone mark with two replicates, each pointing at the shared IgG control group, plus the IgG control itself:</p>
+      <pre>group,replicate,fastq_1,fastq_2,control
+h3k4me3,1,input/fastq/h3k4me3_rep1_R1.fastq.gz,input/fastq/h3k4me3_rep1_R2.fastq.gz,igg
+h3k4me3,2,input/fastq/h3k4me3_rep2_R1.fastq.gz,input/fastq/h3k4me3_rep2_R2.fastq.gz,igg
+igg,1,input/fastq/igg_rep1_R1.fastq.gz,input/fastq/igg_rep1_R2.fastq.gz,</pre>
+      <p>Step 2 generates a scaffold with <code>make_samplesheet.sh</code> (one row per FASTQ pair, group = file base name, replicate = 1, control empty) and checks it with <code>input_validate.sh</code>. You <strong>must</strong> open the file and edit it to match your design: group target replicates under one group name, number the replicates, and set the control column to the IgG group for each target. Full details: <a href="https://nf-co.re/cutandrun/3.2.2/docs/usage/" target="_blank" rel="noopener">official nf-core/cutandrun usage docs</a>.</p>
+    </section>
+
+    <section class="content-card" id="annotation">
+      <h2>Annotation: GTF vs GFF3</h2>
+      <p>nf-core/cutandrun takes a <strong>GTF</strong> annotation (<code>--gtf</code>) and derives a gene BED internally for TSS heatmaps and peak annotation. It does not take a GFF3 directly. If your genome only ships a GFF3 (common for plant genomes such as barley MorexV3), convert it once before running:</p>
+      <pre>gffread genes.gff3 -T -o input/annotation/genes.gtf</pre>
+      <p><code>input_validate.sh</code> warns if the configured annotation still looks like a GFF3. Keep the converted GTF in <code>input/annotation/</code> and point <code>annotation</code> in <code>configure.yaml</code> at it.</p>
+    </section>
+
+    <section class="content-card" id="smoke-test">
+      <h2>Smoke Test</h2>
+      <p>The Smoke Test checks whether the Phoenix environment can run nf-core/cutandrun at all. It uses tiny built-in test data, not user samples.</p>
+      <p>It checks Nextflow, Apptainer/Singularity, container downloads, cache paths, permissions, modules, work directory, and scratch directory.</p>
+      <p>Question answered: <strong>Can this Phoenix + nf-core environment run?</strong></p>
+      <p><strong>When to run it:</strong> generally only the first time you run on a new Phoenix environment. Once the smoke test passes on Phoenix, you can skip it on later projects and go straight to the One Sample Run.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>One Sample Run</h2>
+      <p>The One Sample Run checks whether the current project configuration can survive a real run. It performs dry-run/config validation, then runs one real sample with <code>--use_control false</code> (no IgG pairing needed for a single row).</p>
+      <p>The default sample is the largest sample, because the goal is resource validation as well as workflow validation — the Bowtie2 index build and alignment are where memory and walltime problems usually surface.</p>
+      <p>Question answered: <strong>Can this current project configuration survive a full run?</strong></p>
+    </section>
+
+    <section class="content-card">
+      <h2>Auto-fix and Resume</h2>
+      <p>Safe infrastructure and resource fixes may be applied automatically when the user allows it, such as creating cache directories, fixing container/image cache paths, moving work or temporary directories, increasing memory or walltime limits, and resuming after the fix. Biological settings are never changed automatically.</p>
+      <p>Biological settings must never be changed automatically: reference genome, annotation, spike-in genome, peak caller, normalisation mode, control design, metadata, group/replicate assignment, or experimental design.</p>
+    </section>
+
+    <section class="content-card">
+      <h2 id="after-results">After Downloading Results</h2>
+      <p>Downloading results finishes the nf-core/cutandrun run, but it is usually the start of biological analysis.</p>
+      <p><code>download_results.sh</code> organizes the local <code>downloaded_results/</code> folder into four sections: <code>analysis_data/</code> for called/consensus peaks, bigWig tracks, and BED fragments from the full run; <code>qc_report/</code> for MultiQC, deepTools reports when generated, and peak QC from the full run; <code>run_metadata/</code> for pipeline provenance, logs, and <code>checks/</code> validation outputs; and <code>reproducibility_docs/</code> for configs, scripts, project docs, reference metadata, and the samplesheet.</p>
+      <p><strong>What next?</strong> Review QC first, then move into peak-level analysis.</p>
+      <ul>
+        <li>Open MultiQC first and check read quality, alignment and spike-in rates, duplication, and peak metrics (e.g. FRiP).</li>
+        <li>Inspect deepTools heatmaps and sample correlation if they were generated; otherwise use normalized bigWig tracks plus peak BED files in IGV for visual review.</li>
+        <li>Annotate peaks against genes (e.g. ChIPseeker) using the same GTF as the run; the consensus peak BEDs are a good starting point.</li>
+        <li>For differential binding between conditions, use the per-sample/consensus peaks and fragment counts (e.g. with DiffBind or a count-based approach).</li>
+        <li>Load normalized bigWig tracks and peak BED/narrowPeak files in IGV. For a target such as GFPB, the key pattern is replicate-supported signal with low NCB/background, not necessarily a protocol-paper-style histone-mark landscape.</li>
+        <li>Use the reproducibility files when sharing or rerunning the project.</li>
+      </ul>
+    </section>
+
+    <section class="content-card" id="hpc-preflight">
+      <h2>Preflight: dry run and sign-off checklist</h2>
+      <p><code>scripts/smoke_run.sh</code> already runs these preflight checks and the <code>-preview</code> dry run automatically at its start (before the tiny test run), so you normally do not run them by hand. This section documents what it checks, and the manual commands if you want to verify anything yourself.</p>
+      <p>Before committing a long, expensive run, do a cheap dry run and a quick sign-off. The simplest manual dry run is Nextflow's <code>-preview</code>, which builds the workflow and validates inputs without submitting any heavy jobs:</p>
+      <pre># quick check on a login node — no heavy jobs submitted
+nextflow run nf-core/cutandrun -r 3.2.2 -profile apptainer -preview \
+  -c nextflow.config \
+  --input input/samplesheet.csv --outdir checks/manual_preview \
+  --fasta genome.fa --gtf genes.gtf \
+  --spikein_fasta input/spikein/ecoli_K12_MG1655.fa \
+  --peakcaller seacr --normalisation_mode Spikein --igenomes_ignore</pre>
+      <p>Then run these on the HPC before launching or resuming, and confirm each item:</p>
+      <pre>module list
+echo $NXF_APPTAINER_CACHEDIR &amp;&amp; du -sh $NXF_APPTAINER_CACHEDIR 2>/dev/null
+du -sh work results input/reference input/spikein 2>/dev/null
+df -h .
+squeue -u $USER
+du -sh references/prebuilt_indexes/* 2>/dev/null</pre>
+      <ul>
+        <li>Bowtie2 index plan is clear — reuse an existing index, or rebuild intentionally.</li>
+        <li>Spike-in FASTA is present and points at the right genome.</li>
+        <li>Apptainer cache variable is set and populated.</li>
+        <li>Storage has enough free space (keep <code>work/</code> on <code>/scratchdata1</code>).</li>
+        <li>Memory for the Bowtie2 index build is high enough for your genome.</li>
+        <li>Samplesheet groups, replicates, and controls are correct — keep them stable between runs.</li>
+        <li><code>work/</code> is kept if you intend to <code>-resume</code>.</li>
+        <li>Logs are saved before any major change.</li>
+        <li>Final outputs will be checked before any cleanup (see Troubleshooting #8).</li>
+      </ul>
+    </section>
+
+    <section class="content-card" id="reference-indexes">
+      <h2>Reusing reference indexes (large genomes)</h2>
+      <p>For a large genome (e.g. barley), building the Bowtie2 index is the most expensive one-off step. You do not need to rebuild it every run. If you already have a prebuilt Bowtie2 index, point the pipeline at it so it is reused instead of regenerated:</p>
+      <pre>--bowtie2          /path/to/references/prebuilt_indexes/bowtie2 \
+--spikein_bowtie2  /path/to/references/prebuilt_indexes/bowtie2_spikein</pre>
+      <p>Rebuild only when the FASTA changed, the index is missing or possibly corrupted, or you want a fully clean run. When you do rebuild, pass <code>--save_reference</code> so the new index is written into the results and can be reused next time, and record which FASTA was used. Check <code>du -sh references/prebuilt_indexes/*</code> first so you decide reuse-vs-rebuild deliberately.</p>
+    </section>
+
+    <section class="content-card" id="troubleshooting">
+      <h2>Troubleshooting: known issues on large-genome HPC runs</h2>
+      <p>These are the most likely things to go wrong on a large-genome nf-core/cutandrun run on Phoenix, with the fix for each.</p>
+      <ol>
+        <li><strong>Bowtie2 index rebuilt by accident.</strong> Slow for a big genome. Reuse via <code>--bowtie2</code>/<code>--spikein_bowtie2</code>, or rebuild on purpose with <code>--save_reference</code>; check <code>du -sh references/*</code> first.</li>
+        <li><strong>Container download timed out.</strong> Check the cache before running (<code>echo $NXF_APPTAINER_CACHEDIR</code>, <code>du -sh</code> it); if a run fails while pulling, fix the cache — don't start editing the pipeline command.</li>
+        <li><strong>Storage / quota filled mid-run.</strong> Big consumers are <code>work/</code>, the Bowtie2 index, BAMs. Check <code>df -h .</code> and <code>du -sh work results</code> before starting/resuming; keep <code>work/</code> on <code>/scratchdata1</code>.</li>
+        <li><strong>Bowtie2 ran out of memory.</strong> Increase memory/time for <code>BOWTIE2_BUILD</code> and <code>BOWTIE2_ALIGN</code> (see the commented block in <code>nextflow.config</code>); the one-sample run writes a recommendation.</li>
+        <li><strong>MACS2 fails on a non-iGenomes genome.</strong> MACS2 needs <code>--macs_gsize</code> (effective genome size). Set <code>macs_gsize</code> in <code>configure.yaml</code> when the peak caller includes <code>macs2</code>.</li>
+        <li><strong>Spike-in missing.</strong> Spike-in alignment runs every time. Provide <code>input/spikein/ecoli_K12_MG1655.fa</code>, or switch <code>normalisation_mode</code> to CPM/None if you truly have no spike-in.</li>
+        <li><strong><code>work/</code> and <code>-resume</code>.</strong> Keep <code>work/</code> to resume; add <code>-resume</code> only when inputs are unchanged (same samplesheet, FASTA, GTF, spike-in, config logic, work dir). If anything changed, treat it as a new run.</li>
+        <li><strong>SLURM going quiet &ne; finished.</strong> An empty <code>squeue</code> does not mean all outputs are written. Verify the real outputs — e.g. that peak BEDs exist under <code>results/03_peak_calling</code> — before deleting anything.</li>
+      </ol>
+      <p>Before editing configs, deleting files, or resuming, snapshot the state first: <code>cp .nextflow.log logs/nextflow_$(date +%Y%m%d_%H%M).log</code> and <code>squeue -u $USER &gt; logs/squeue_$(date +%Y%m%d_%H%M).txt</code>, then triage with <code>grep -i "error\|killed" .nextflow.log | tail</code>.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>FAQ</h2>
+      <h3>Why use <code>sbatch</code> instead of <code>bash</code>?</h3>
+      <p>The Phoenix login node is shared by everyone, so heavy work run there with <code>bash script.sh</code> will be throttled or killed. <code>sbatch script.sh</code> hands the job to the SLURM scheduler, which runs it on a compute node with the CPUs, memory, and time you requested. Use <code>bash</code> only for tiny, instant helpers (<code>input_validate.sh</code>, <code>monitor_run.sh</code>); use <code>sbatch</code> for anything that launches the pipeline (<code>smoke_run.sh</code>, <code>one_sample_run.sh</code>, <code>run.sh</code>). That launch script is a lightweight Nextflow <em>driver</em> that then submits each pipeline step as its own SLURM job.</p>
+      <h3>What is Apptainer?</h3>
+      <p>A container runtime for HPCs (the successor to Singularity). Each pipeline step runs inside a pre-built container that holds the exact tool versions (Bowtie2, SEACR, MACS2, deepTools, …), so you install nothing and results are reproducible. On Phoenix you load it with <code>module load Apptainer/&lt;version&gt;</code> and select it with <code>-profile apptainer</code>. Images are cached (<code>NXF_APPTAINER_CACHEDIR</code>) and bind-mount <code>/scratchdata1</code> so jobs can read your work directory.</p>
+      <h3>Can I resume a failed run?</h3>
+      <p>Yes — this is one of Nextflow's best features. Keep the <code>work/</code> directory and re-submit; the run scripts already add <code>-resume</code>, so <code>sbatch scripts/run.sh</code> picks up where it stopped. Nextflow re-uses cached results for steps that already completed and only re-runs what failed or changed. Resume needs <code>work/</code> intact, so don't delete it until the run is finished.</p>
+      <h3>My job is queued (PD). Is something wrong?</h3>
+      <p>Usually not. <code>PD</code> in <code>squeue -u $USER</code> means SLURM is waiting for resources — normal on a shared cluster, especially for large-memory steps on <code>highmem</code>/<code>icelake</code>. Read the reason in the last column: <code>Priority</code> or <code>Resources</code> means simply waiting your turn; <code>QOSMax…</code>/<code>AssocMax…</code> means you have hit an account or partition limit. The Nextflow driver keeps running and submits steps as capacity frees up, so leave it alone unless a job is pending far longer than usual.</p>
+      <h3>Why do I need a one-sample run?</h3>
+      <p>It is a cheap dress rehearsal on <em>your</em> data, genome, and config. The tiny smoke test only proves Nextflow/Apptainer/SLURM work; a one-sample run catches the real-world problems — a mismatched GTF, an under-sized Bowtie2 memory/partition request, a missing spike-in or reference index, container/PATH issues — before you commit hours and a large allocation to every sample.</p>
+      <h3>Where are my results?</h3>
+      <p>Full-run outputs are under the <code>--outdir</code> you set (the guide uses <code>results/</code>). Open the MultiQC report under <code>results/04_reporting/</code> first for the overall QC summary. Peaks are under <code>results/03_peak_calling/</code> (called and consensus), coverage tracks under <code>results/02_alignment/bigwig/</code>, and an IGV session under <code>results/04_reporting/</code>. Run provenance — software versions, params, and the timeline/report/trace — is in <code>results/pipeline_info/</code>. Validation outputs from preflight, smoke test, and one-sample run are kept separately under <code>checks/</code>.</p>
+      <h3>Can I delete the <code>work/</code> directory?</h3>
+      <p>Yes, but only after the run has finished and you have confirmed the results in <code>--outdir</code> are complete. <code>work/</code> holds Nextflow's intermediate files and is what makes <code>-resume</code> possible, so deleting it means any later resume starts from scratch. Clearing it (kept on <code>/scratchdata1</code>) is the main way to reclaim space.</p>
+      <h3>Phoenix specifics: modules, offline mode, and partitions</h3>
+      <p>The run scripts load Phoenix modules (e.g. <code>module load Nextflow/25.10.2</code> and <code>module load Apptainer/1.2.5-GCCcore-12.3.0</code> — check <code>module avail</code> for current versions) and use <code>-profile apptainer</code>. Phoenix compute nodes have <strong>no internet</strong>, so the full and one-sample runs use <code>-offline</code> and <code>NXF_OFFLINE=true</code>; pre-pull the pipeline once on a login node with <code>nextflow pull nf-core/cutandrun -r 3.2.2</code> before submitting. The smoke test downloads tiny test data and so needs internet. Partitions: jobs default to <code>batch</code>; memory-heavy steps (Bowtie2 index build/align for large genomes) should go to <code>highmem</code> or <code>icelake</code> — see the commented large-genome block in <code>nextflow.config</code>. Containers run with <code>--bind /scratchdata1</code> and a cache at <code>NXF_APPTAINER_CACHEDIR</code>; keep <code>work/</code> on <code>/scratchdata1</code> to avoid <code>/hpcfs</code> quota issues.</p>
+      <h3>A step failed with &ldquo;apptainer: No such file or directory&rdquo; (exit 127)</h3>
+      <p>SLURM child jobs sometimes start without the Apptainer module's <code>bin</code> on <code>PATH</code>. Append the export option to <code>process.clusterOptions</code> in <code>nextflow.config</code> while keeping <code>--mail-type=NONE</code> so validation retries do not flood your inbox; find the exact path with <code>module show Apptainer/&lt;version&gt;</code>.</p>
+    </section>
+
+
+  </main>
+</body>
+</html>

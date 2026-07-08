@@ -1,0 +1,16 @@
+---
+study_name: "rnaseq_differentialabundance"
+study_type: "rnaseq"
+input: "input/differentialabundance_samplesheet.csv"
+contrasts: "input/differentialabundance_contrasts.yaml"
+matrix: "input/gene_counts_matrix.tsv"
+gtf: "input/annotation/genes.gtf"
+outdir: "results/differentialabundance"
+
+# Use the command profile to select the analysis method:
+#   rnaseq                 = default RNA-seq / DESeq2 route
+#   rnaseq_limma           = limma-voom route
+#   rnaseq_deseq2_gsea     = DESeq2 plus GSEA
+# Do not override differential_method when using these profiles.
+features_id_col: "gene_id"
+observations_id_col: "sample"

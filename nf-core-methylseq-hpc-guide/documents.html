@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documents - methylseq Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand">
+      <div class="nav-title">methylseq Guide</div>
+      <div class="nav-subtitle">Reference notes for nf-core/methylseq on Phoenix.</div>
+    </div>
+    <div class="nav-links">
+      <a href="index.html#before-you-start">Workflow</a>
+      <a class="active" href="documents.html">Documents</a>
+      <a href="faq.html">FAQ</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav>
+
+  <main class="text-page">
+    <section class="text-hero">
+      <h1>Documents</h1>
+      <p>Pipeline facts, input formats, configuration choices, and plant methylation cautions.</p>
+    </section>
+
+    <section class="content-card" id="nf-core-pipeline">
+      <h2>nf-core/methylseq v4.2.0</h2>
+      <p>nf-core/methylseq processes methylation sequencing FASTQ files, aligns converted reads, extracts methylation calls, and produces QC summaries. It supports Bismark, bwa-meth plus MethylDackel, and bwa-mem plus rastair for selected TAPS workflows. This guide pins <code>4.2.0</code>.</p>
+      <div class="official-link-grid">
+        <a href="https://nf-co.re/methylseq/4.2.0/">Official page</a>
+        <a href="https://nf-co.re/methylseq/4.2.0/docs/usage/">Usage</a>
+        <a href="https://nf-co.re/methylseq/4.2.0/parameters/">Parameters</a>
+        <a href="https://nf-co.re/methylseq/4.2.0/docs/output/">Output</a>
+      </div>
+    </section>
+
+    <section class="content-card">
+      <h2>When to use this guide</h2>
+      <ul>
+        <li>Use it for bisulfite-style DNA methylation projects such as WGBS, RRBS, EM-seq, PBAT, or TAPS-compatible workflows.</li>
+        <li>Do not use it for Nanopore direct methylation calling; that belongs with ONT basecalling/modification tools such as Dorado plus downstream modification analysis.</li>
+        <li>For plant genomes, plan the reference carefully because methylation interpretation is sensitive to genome build and annotation consistency.</li>
+      </ul>
+    </section>
+
+    <section class="content-card" id="samplesheet-format">
+      <h2>Samplesheet</h2>
+      <p>The expected samplesheet has one row per single-end file or paired-end file pair. Leave <code>genome</code> empty when using local plant FASTA files through the params file.</p>
+      <pre>sample,fastq_1,fastq_2,genome
+LEAF_REP1,input/fastq/leaf_rep1_R1.fastq.gz,input/fastq/leaf_rep1_R2.fastq.gz,
+LEAF_REP2,input/fastq/leaf_rep2_R1.fastq.gz,input/fastq/leaf_rep2_R2.fastq.gz,
+ROOT_REP1,input/fastq/root_rep1_R1.fastq.gz,input/fastq/root_rep1_R2.fastq.gz,
+ROOT_REP2,input/fastq/root_rep2_R1.fastq.gz,input/fastq/root_rep2_R2.fastq.gz,</pre>
+      <p>Use clear sample IDs that encode tissue, treatment, and replicate without spaces or commas.</p>
+    </section>
+
+    <section class="content-card" id="params-file">
+      <h2>Params file</h2>
+      <p>The conservative default is Bismark. Change aligner and chemistry flags only when the library prep and downstream interpretation require it.</p>
+      <pre>input: "input/methylseq_samplesheet.csv"
+outdir: "results/methylseq"
+fasta: "input/reference/genome.fa"
+igenomes_ignore: true
+aligner: "bismark"
+taps: false
+pbat: false
+save_reference: true</pre>
+      <ul>
+        <li><code>aligner: "bismark"</code> is a safe default for many WGBS/RRBS/EM-seq projects.</li>
+        <li><code>aligner: "bwameth"</code> or <code>"bwamem"</code> can be appropriate for specific workflows, especially TAPS/rastair routes.</li>
+        <li>Set <code>pbat: true</code> only for PBAT libraries, and <code>taps: true</code> only for TAPS chemistry.</li>
+      </ul>
+    </section>
+
+    <section class="content-card" id="phoenix-run">
+      <h2>Phoenix run pattern</h2>
+      <pre>export NXF_OPTS='-Xms1g -Xmx4g'
+nextflow pull nf-core/methylseq -r 4.2.0
+sbatch scripts/run.sh</pre>
+      <p>The bundled <code>scripts/run.sh</code> uses <code>-profile singularity</code>, pins the pipeline version, writes logs to <code>logs/</code>, and resumes by default.</p>
+    </section>
+
+    <section class="content-card" id="outputs-qc">
+      <h2>Outputs to check first</h2>
+      <ul>
+        <li><strong>MultiQC:</strong> trimming, alignment, duplication, conversion, and extraction summaries.</li>
+        <li><strong>Methylation calls:</strong> context-specific methylation outputs from the selected aligner/caller route.</li>
+        <li><strong>Coverage:</strong> CpG/CHG/CHH coverage and sparsity patterns, especially for plant genomes.</li>
+        <li><strong>Reference indexes:</strong> saved indexes when <code>save_reference: true</code> is enabled.</li>
+      </ul>
+    </section>
+
+    <section class="content-card" id="plant-notes">
+      <h2>Plant-specific cautions</h2>
+      <ul>
+        <li>Plant methylomes require CHH and CHG interpretation as well as CG; do not read outputs as mammalian CpG-only methylation.</li>
+        <li>For RdDM projects, connect methylseq results with smRNA-seq evidence carefully. Co-occurrence is useful, but it is not proof of mechanism by itself.</li>
+        <li>Report conversion efficiency, coverage thresholds, replicate behavior, and filtering choices with the biological conclusion.</li>
+        <li>Use the same genome build across methylseq, RNA-seq, smRNA-seq, and browser tracks whenever cross-assay comparison is planned.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>Reproducible &middot; Versioned &middot; Plant-aware &middot; Phoenix-ready</footer>
+</body>
+</html>

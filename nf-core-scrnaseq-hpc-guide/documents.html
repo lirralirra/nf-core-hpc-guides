@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documents - scRNA-seq Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand">
+      <div class="nav-title">scRNA-seq Guide</div>
+      <div class="nav-subtitle">Reference notes for nf-core/scrnaseq on Phoenix.</div>
+    </div>
+    <div class="nav-links">
+      <a href="index.html#before-you-start">Workflow</a>
+      <a class="active" href="documents.html">Documents</a>
+      <a href="faq.html">FAQ</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav>
+
+  <main class="text-page">
+    <section class="text-hero">
+      <h1>Documents</h1>
+      <p>Single-cell RNA-seq pipeline facts, input format, protocol choices, and plant-specific cautions.</p>
+    </section>
+
+    <section class="content-card" id="nf-core-pipeline">
+      <h2>nf-core/scrnaseq v4.2.0</h2>
+      <p>nf-core/scrnaseq processes barcode-based single-cell RNA-seq data and supports SimpleAF/Alevin-fry, STARsolo, kallisto/BUStools, Cell Ranger, and related barcode-based routes. This guide pins <code>4.2.0</code>.</p>
+      <div class="official-link-grid">
+        <a href="https://nf-co.re/scrnaseq/4.2.0/">Official page</a>
+        <a href="https://nf-co.re/scrnaseq/4.2.0/docs/usage/">Usage</a>
+        <a href="https://nf-co.re/scrnaseq/4.2.0/parameters/">Parameters</a>
+        <a href="https://nf-co.re/scrnaseq/4.2.0/docs/output/">Output</a>
+      </div>
+    </section>
+
+    <section class="content-card">
+      <h2>When to use this guide</h2>
+      <ul>
+        <li>Use it for droplet/barcode single-cell or single-nucleus RNA-seq projects that map to a supported <code>protocol</code>.</li>
+        <li>Use the bulk RNA-seq guide instead when samples are tissue-level RNA-seq without cell barcodes.</li>
+        <li>For plant projects, decide early whether the experiment is protoplast scRNA-seq, nuclei-based snRNA-seq, or another chemistry because QC expectations differ.</li>
+      </ul>
+    </section>
+
+    <section class="content-card" id="samplesheet-format">
+      <h2>Samplesheet</h2>
+      <p>The official samplesheet requires the first three columns shown below. This guide's template adds <code>expected_cells</code>, an optional fourth column that is useful for Alevin-fry, STARsolo, and some Cell Ranger-style runs.</p>
+      <pre>sample,fastq_1,fastq_2,expected_cells
+SAMPLE1,input/fastq/sample1_R1.fastq.gz,input/fastq/sample1_R2.fastq.gz,8000
+SAMPLE1,input/fastq/sample1_lane2_R1.fastq.gz,input/fastq/sample1_lane2_R2.fastq.gz,8000
+SAMPLE2,input/fastq/sample2_R1.fastq.gz,input/fastq/sample2_R2.fastq.gz,8000</pre>
+      <p><code>expected_cells</code> should come from loading target and experimental design when it is provided, not from guessing after looking at the results. Since Cell Ranger v7, supplying expected cells is no longer generally recommended for Cell Ranger runs.</p>
+    </section>
+
+    <section class="content-card" id="params-file">
+      <h2>Params file</h2>
+      <p>Use a plant FASTA/GTF pair that match exactly. Choose protocol and aligner deliberately; the run script also exposes them as environment variables for clarity.</p>
+      <pre>input: "input/scrnaseq_samplesheet.csv"
+outdir: "results/scrnaseq"
+fasta: "input/reference/genome.fa"
+gtf: "input/annotation/genes.gtf"
+protocol: "10XV3"
+aligner: "simpleaf"</pre>
+      <ul>
+        <li><code>simpleaf</code> is a good open default for many reproducible projects.</li>
+        <li><code>star</code> and <code>kallisto</code> are also supported routes with different speed, index, and output tradeoffs.</li>
+        <li><code>cellranger</code> can be useful for strict 10x compatibility, but the licensing and support situation must be understood before use.</li>
+      </ul>
+    </section>
+
+    <section class="content-card" id="phoenix-run">
+      <h2>Phoenix run pattern</h2>
+      <pre>export NXF_OPTS='-Xms1g -Xmx4g'
+nextflow pull nf-core/scrnaseq -r 4.2.0
+PROTOCOL=10XV3 ALIGNER=simpleaf sbatch scripts/run.sh</pre>
+      <p>The bundled <code>scripts/run.sh</code> uses <code>-profile singularity</code>, pins the pipeline version, writes logs in <code>logs/</code>, and resumes by default.</p>
+    </section>
+
+    <section class="content-card" id="outputs-qc">
+      <h2>Outputs to check first</h2>
+      <ul>
+        <li><strong>Cell calling and count matrices:</strong> confirm the number of called cells/nuclei matches the loading target and biology.</li>
+        <li><strong>QC summaries:</strong> reads per cell, genes per cell, UMI depth, barcode rank, mitochondrial/organellar fractions, and ambient RNA indicators.</li>
+        <li><strong>Method outputs:</strong> inspect the output route that matches the selected aligner, such as Alevin-fry/SimpleAF, STARsolo, kallisto/BUStools, or Cell Ranger style outputs.</li>
+        <li><strong>Downstream handoff:</strong> keep raw matrices, filtered matrices, metadata, and logs together for Seurat/Scanpy-style analysis.</li>
+      </ul>
+    </section>
+
+    <section class="content-card" id="plant-notes">
+      <h2>Plant-specific cautions</h2>
+      <ul>
+        <li>Protoplast isolation can bias cell-type recovery and stress-response expression. Record digestion conditions in the project metadata.</li>
+        <li>Single-nucleus RNA-seq can reduce cell wall bias but changes intronic read expectations and marker interpretation.</li>
+        <li>Plant organellar reads can be high. Track mitochondrial and chloroplast fractions rather than blindly copying mammalian QC cutoffs.</li>
+        <li>Use annotation that includes the gene models needed for the biological question; poor annotation can look like poor cell quality.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>Reproducible &middot; Versioned &middot; Plant-aware &middot; Phoenix-ready</footer>
+</body>
+</html>

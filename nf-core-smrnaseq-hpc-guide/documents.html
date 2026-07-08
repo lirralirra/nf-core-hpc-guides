@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documents - smRNA-seq Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand">
+      <div class="nav-title">smRNA-seq Guide</div>
+      <div class="nav-subtitle">Reference notes for nf-core/smrnaseq on Phoenix.</div>
+    </div>
+    <div class="nav-links">
+      <a href="index.html#before-you-start">Workflow</a>
+      <a class="active" href="documents.html">Documents</a>
+      <a href="faq.html">FAQ</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav>
+
+  <main class="text-page">
+    <section class="text-hero">
+      <h1>Documents</h1>
+      <p>Small RNA pipeline facts, protocol choices, input format, and plant-specific interpretation limits.</p>
+    </section>
+
+    <section class="content-card" id="nf-core-pipeline">
+      <h2>nf-core/smrnaseq v2.4.1</h2>
+      <p>nf-core/smrnaseq performs small RNA QC, adapter trimming, optional UMI handling, miRNA QC, contamination filtering, miRNA/isomiR quantification, optional genome quantification, optional novel miRNA discovery, and MultiQC reporting. This guide pins <code>2.4.1</code>.</p>
+      <div class="official-link-grid">
+        <a href="https://nf-co.re/smrnaseq/2.4.1/">Official page</a>
+        <a href="https://nf-co.re/smrnaseq/2.4.1/docs/usage/">Usage</a>
+        <a href="https://nf-co.re/smrnaseq/2.4.1/parameters/">Parameters</a>
+        <a href="https://nf-co.re/smrnaseq/2.4.1/docs/output/">Output</a>
+      </div>
+    </section>
+
+    <section class="content-card">
+      <h2>When to use this guide</h2>
+      <ul>
+        <li>Use it for short RNA libraries where the first pass should be reproducible QC, adapter trimming, miRNA/isomiR quantification, and MultiQC reporting.</li>
+        <li>Use extra specialist downstream tools for plant phasiRNA, tasiRNA, RdDM locus analysis, or custom 21/22/24 nt biology after the nf-core run.</li>
+        <li>Record the library prep and size-selection range before running; small RNA interpretation depends heavily on adapter and protocol details.</li>
+      </ul>
+    </section>
+
+    <section class="content-card" id="samplesheet-format">
+      <h2>Samplesheet</h2>
+      <p>The official samplesheet is single-end: one sample ID and one FASTQ path per row.</p>
+      <pre>sample,fastq_1
+LEAF_REP1,input/fastq/leaf_rep1.fastq.gz
+LEAF_REP2,input/fastq/leaf_rep2.fastq.gz
+ROOT_REP1,input/fastq/root_rep1.fastq.gz
+ROOT_REP2,input/fastq/root_rep2.fastq.gz</pre>
+      <p>Use simple sample names without spaces or commas. Keep biological replicate names explicit because many downstream small RNA summaries are replicate-sensitive.</p>
+    </section>
+
+    <section class="content-card" id="protocol-profile">
+      <h2>Protocol profile</h2>
+      <p>nf-core/smrnaseq expects a protocol profile for real data. The run script requires <code>PROTOCOL_PROFILE</code> so the user cannot accidentally start an under-specified run.</p>
+      <pre>PROTOCOL_PROFILE=illumina sbatch scripts/run.sh
+PROTOCOL_PROFILE=nextflex sbatch scripts/run.sh
+PROTOCOL_PROFILE=qiaseq sbatch scripts/run.sh
+PROTOCOL_PROFILE=cats sbatch scripts/run.sh</pre>
+      <p>If a lab protocol does not map cleanly to one of these profiles, document the library prep and set the required parameters manually after checking the official usage notes.</p>
+    </section>
+
+    <section class="content-card" id="params-file">
+      <h2>Params file</h2>
+      <p>Keep project-specific settings in <code>configs/smrnaseq_params.yaml</code>. The minimal template deliberately avoids pretending a generic plant database choice is always correct.</p>
+      <pre>input: "input/smrnaseq_samplesheet.csv"
+outdir: "results/smrnaseq"
+genome: ""
+mirtrace_species: ""</pre>
+      <p>For plant projects, decide whether the run should include host genome alignment, miRBase/MirGeneDB-style annotation, or custom references. Record database versions in the project README.</p>
+    </section>
+
+    <section class="content-card" id="phoenix-run">
+      <h2>Phoenix run pattern</h2>
+      <pre>export NXF_OPTS='-Xms1g -Xmx4g'
+nextflow pull nf-core/smrnaseq -r 2.4.1
+PROTOCOL_PROFILE=illumina sbatch scripts/run.sh</pre>
+      <p>The bundled script combines <code>singularity</code> with the chosen protocol profile, writes logs in <code>logs/</code>, and resumes by default.</p>
+    </section>
+
+    <section class="content-card" id="outputs-qc">
+      <h2>Outputs to check first</h2>
+      <ul>
+        <li><strong>MultiQC:</strong> read quality, length distribution, adapter trimming, contamination filtering, and module summaries.</li>
+        <li><strong>miRTrace:</strong> taxonomic and miRNA composition checks where the selected species/database makes sense.</li>
+        <li><strong>Length profiles:</strong> 21/22/24 nt enrichment is often central for plant small RNA interpretation.</li>
+        <li><strong>Genome or miRNA quantification:</strong> check whether counts reflect the intended reference and annotation choices.</li>
+      </ul>
+    </section>
+
+    <section class="content-card" id="plant-notes">
+      <h2>Plant-specific cautions</h2>
+      <ul>
+        <li>The nf-core pipeline is strongest as a reproducible first pass for QC, trimming, miRNA/isomiR analysis, and count generation.</li>
+        <li>For phasiRNA, tasiRNA, TE-derived siRNA, or RdDM questions, plan a downstream method that explicitly models genomic clusters or phase registers.</li>
+        <li>Keep adapter sequence, size-selection range, library kit, genome build, and small RNA database versions in the project notes.</li>
+        <li>When integrating with methylseq, compare genome coordinates carefully and avoid interpreting small RNA abundance as methylation causality without additional evidence.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>Reproducible &middot; Versioned &middot; Plant-aware &middot; Phoenix-ready</footer>
+</body>
+</html>

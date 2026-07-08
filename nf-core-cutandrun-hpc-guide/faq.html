@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FAQ - CUT&amp;Run HPC Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand">
+      <div class="nav-title">CUT&amp;Run HPC Guide</div>
+      <div class="nav-subtitle">From FASTQ to peaks and coverage tracks using the nf-core/cutandrun pipeline on Phoenix.</div>
+    </div>
+    <div class="nav-links">
+      <a href="index.html#before-you-start">Workflow</a>
+      <a href="documents.html">Documents</a>
+      <a class="active" href="faq.html">FAQ</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav>
+
+  <main class="text-page">
+    <section class="text-hero">
+      <h1>FAQ</h1>
+      <p>Practical answers for first-time nf-core/cutandrun users on HPC.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>What is nf-core/cutandrun?</h2>
+      <p>It is a community-maintained pipeline for CUT&amp;RUN and CUT&amp;TAG data, built with Nextflow. It runs QC, trimming, Bowtie2 alignment (to the target and a spike-in genome), normalisation, peak calling, and reporting in a consistent, versioned, and reproducible way.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>What is a samplesheet?</h2>
+      <p>A samplesheet is a CSV file that tells the pipeline which FASTQ files belong to each sample. For cutandrun it has the columns <code>group,replicate,fastq_1,fastq_2,control</code>, where <code>control</code> names the IgG/control group used to normalise a target's peaks.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>What is a spike-in genome?</h2>
+      <p>CUT&amp;Tag libraries carry over a small, consistent amount of bacterial (E. coli) DNA from the pAG-Tn5 enzyme. Aligning to that spike-in genome lets the pipeline scale samples to each other. nf-core/cutandrun aligns to a spike-in genome every run (E. coli K12 MG1655 by default); spike-in counts drive <code>Spikein</code> normalisation. If you have no reliable spike-in, use <code>CPM</code> normalisation instead.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>SEACR or MACS2?</h2>
+      <p>SEACR is the cutandrun default and is designed for the sparse, low-background signal typical of CUT&amp;Tag. MACS2 is the classic ChIP-style caller and needs an effective genome size (<code>macs_gsize</code>) for a non-iGenomes genome. You can run both (<code>--peakcaller seacr,macs2</code>); the first listed is the primary caller used downstream.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Do I need an IgG control?</h2>
+      <p>An IgG (or other negative) control greatly improves peak calling by modelling background. If you have one, list it as its own group and reference it in the <code>control</code> column of each target row. If you have none, run with <code>--use_control false</code>; SEACR then uses a signal-fraction threshold instead.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>What is Apptainer?</h2>
+      <p>Apptainer is a container system often used on HPC clusters. It lets nf-core run software in controlled containers without installing every tool manually in your account.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>What is a dry run?</h2>
+      <p>A dry run checks the command and planned workflow without launching the full analysis. It helps catch missing files, bad parameters, or configuration problems early.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Can I resume a failed run?</h2>
+      <p>Yes. Nextflow supports `-resume`. Keep the `work/` directory and run the same command with `-resume`. If you changed important parameters, check carefully because some tasks may need to rerun.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>What files should I keep after the run?</h2>
+      <p>Keep the called/consensus peaks, bigWig tracks, `multiqc_report.html`, the deepTools/peak QC, `pipeline_info/`, `configs/configure.yaml`, the samplesheet, scripts, and reference metadata. Keep BAM files only if you need them and have enough storage.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>What is MultiQC?</h2>
+      <p>MultiQC is an HTML report that gathers QC metrics from many pipeline tools. It is the easiest place to review read quality, trimming, alignment and spike-in rates, duplication, and peak-level summaries for the whole run.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>What should I do if Bowtie2 indexing is killed?</h2>
+      <p>Check the task log and `.nextflow.log`. Building the Bowtie2 index for a large genome can exceed the default memory or walltime. Increase memory/time for the `BOWTIE2_BUILD` / `BOWTIE2_ALIGN` steps, use the `highmem`/`icelake` partitions, or run the one-sample validation first to get a Bowtie2 resource recommendation.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>What should I do if I run out of storage?</h2>
+      <p>Stop the run, check which folders are largest, and avoid deleting `work/` if you want to resume. Move or archive unnecessary intermediate files, request more quota, or rerun with options that keep fewer large intermediates.</p>
+    </section>
+  </main>
+
+  <footer>Reproducible · Secure · Resumable · Shareable</footer>
+</body>
+</html>

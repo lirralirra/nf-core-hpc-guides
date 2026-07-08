@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FAQ - methylseq Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand">
+      <div class="nav-title">methylseq Guide</div>
+      <div class="nav-subtitle">Practical answers for methylation sequencing on Phoenix.</div>
+    </div>
+    <div class="nav-links">
+      <a href="index.html#before-you-start">Workflow</a>
+      <a href="documents.html">Documents</a>
+      <a class="active" href="faq.html">FAQ</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav>
+
+  <main class="text-page">
+    <section class="text-hero">
+      <h1>FAQ</h1>
+      <p>Short answers for methylation assay choice, references, and output interpretation.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Is this for Nanopore methylation?</h2>
+      <p>No. Nanopore direct methylation should use current ONT modification workflows such as Dorado plus downstream tools. nf-core/methylseq is for converted-read methylation sequencing such as bisulfite, EM-seq, PBAT, RRBS, and TAPS routes.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Should I use Bismark, bwa-meth, or bwa-mem/rastair?</h2>
+      <p>Start with Bismark unless the library chemistry or project design requires another route. Use TAPS/rastair settings only when the data were generated with a compatible chemistry.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Do I need a GTF?</h2>
+      <p>The core methylation run is primarily reference-genome driven. A matching annotation is still useful for downstream interpretation, browser tracks, and cross-assay comparisons, so keep FASTA and annotation versions together.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>What plant contexts matter?</h2>
+      <p>Check CG, CHG, and CHH methylation separately. Plant CHH methylation is often biologically important and should not be hidden by CpG-centric summaries.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Can I compare methylseq directly with smRNA-seq?</h2>
+      <p>You can compare regions, but keep the analysis explicit: same genome build, clear windows or features, and separate evidence for small RNA abundance and DNA methylation. Do not merge assumptions into the nf-core run.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Why does the guide avoid <code>-c</code> for parameters?</h2>
+      <p>Use <code>-params-file</code> for biological and pipeline parameters. Reserve <code>-c</code> for infrastructure settings such as Phoenix executor, queues, and resource labels.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Why are some folders empty before the run?</h2>
+      <p>The template only creates folders that you fill manually, such as <code>configs/</code>, <code>input/fastq/</code>, <code>input/reference/</code>, and <code>logs/</code>. Do not pre-build the nf-core output layout. Nextflow creates <code>results/</code>, <code>work/</code>, and pipeline-specific subfolders during the run.</p>
+    </section>
+  </main>
+
+  <footer>Reproducible &middot; Versioned &middot; Plant-aware &middot; Phoenix-ready</footer>
+</body>
+</html>

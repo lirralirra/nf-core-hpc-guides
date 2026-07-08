@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Advanced RNA-seq - RNA-seq HPC Guide</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .advanced-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 18px;
+    }
+
+    .advanced-mini {
+      padding: 16px;
+      background: #fbf9ff;
+      border: 1px solid var(--purple-line);
+      border-radius: 8px;
+    }
+
+    .advanced-mini h3 {
+      margin-top: 0;
+    }
+
+    .decision-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .decision-card {
+      padding: 16px;
+      border: 1px solid #e7e0d6;
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .decision-card strong {
+      color: var(--purple-deep);
+    }
+
+    @media (max-width: 820px) {
+      .advanced-grid,
+      .decision-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand">
+      <div class="nav-title">RNA-seq HPC Guide</div>
+      <div class="nav-subtitle">Advanced RNA-seq chapters for analyses that start after the main nf-core/rnaseq run.</div>
+    </div>
+    <div class="nav-links">
+      <a href="index.html#before-you-start">Workflow</a>
+      <a href="documents.html">Documents</a>
+      <a class="active" href="advanced.html">Advanced</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav>
+
+  <main class="text-page">
+    <section class="text-hero">
+      <h1>Advanced RNA-seq</h1>
+      <p>Use this page as the bridge from the main RNA-seq workflow to the standalone rnasplice and differentialabundance guides.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Current Advanced Chapters</h2>
+      <div class="advanced-grid">
+        <article class="advanced-mini">
+          <h3>nf-core/rnasplice</h3>
+          <p>Alternative splicing analysis: differential exon usage, differential transcript usage, and event-based splicing.</p>
+          <p><a href="../nf-core-rnasplice-hpc-guide/index.html#before-you-start">Open full guide</a></p>
+        </article>
+        <article class="advanced-mini">
+          <h3>nf-core/differentialabundance</h3>
+          <p>Standardized differential expression, optional GSEA, Quarto report, and optional ShinyNGS exploration.</p>
+          <p><a href="../nf-core-differentialabundance-hpc-guide/index.html#before-you-start">Open full guide</a></p>
+        </article>
+        <article class="advanced-mini">
+          <h3>Project rule</h3>
+          <p>These are standalone nf-core pipelines with their own guide pages. On the hub they are grouped inside the RNA-seq tile because they extend RNA-seq analysis.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="content-card" id="rnasplice">
+      <h2>nf-core/rnasplice</h2>
+      <p><strong>This guide targets nf-core/rnasplice v1.0.4.</strong> Pin runs with <code>nextflow run nf-core/rnasplice -r 1.0.4</code>. The pipeline is for alternative splicing analysis of RNA-seq data from organisms with a reference genome and annotation.</p>
+      <p><a href="../nf-core-rnasplice-hpc-guide/index.html#before-you-start">Open the standalone rnasplice HPC guide</a>.</p>
+
+      <div class="decision-strip">
+        <div class="decision-card">
+          <strong>Use rnasplice when</strong>
+          <p>You care about exon usage, transcript usage, or splice events, and you have biological replicates with a clear treatment/control contrast.</p>
+        </div>
+        <div class="decision-card">
+          <strong>Do not use it as the first RNA-seq step</strong>
+          <p>For ordinary expression quantification, run the main nf-core/rnaseq workflow first. Splicing is a follow-up biological question, not the default beginner path.</p>
+        </div>
+      </div>
+
+      <h3>What the pipeline can test</h3>
+      <ul>
+        <li><strong>Differential exon usage:</strong> DEXSeq or edgeR-style exon-level analysis.</li>
+        <li><strong>Differential transcript usage:</strong> transcript-level usage testing through Salmon-derived quantification routes.</li>
+        <li><strong>Event-based splicing:</strong> rMATS and SUPPA2-style event analysis.</li>
+      </ul>
+
+      <h3>Input strategy</h3>
+      <p>nf-core/rnasplice can start from several sources. For Tucker Lab projects, choose the source deliberately instead of treating the pipeline as a black box.</p>
+      <ul>
+        <li><code>fastq</code> is the safest full workflow path and enables all downstream analysis routes.</li>
+        <li><code>genome_bam</code> can reuse splice-aware genome BAM files for exon usage and rMATS-style analysis.</li>
+        <li><code>transcriptome_bam</code> or <code>salmon_results</code> can be useful when the transcript-level quantification already exists and matches the same reference annotation.</li>
+      </ul>
+
+      <h3>Required CSV files</h3>
+      <p>For FASTQ input, the rnasplice samplesheet uses condition labels in addition to the usual RNA-seq fields:</p>
+      <pre>sample,fastq_1,fastq_2,strandedness,condition
+CONTROL_REP1,input/fastq/control_1_R1.fastq.gz,input/fastq/control_1_R2.fastq.gz,forward,control
+CONTROL_REP2,input/fastq/control_2_R1.fastq.gz,input/fastq/control_2_R2.fastq.gz,forward,control
+TREATMENT_REP1,input/fastq/treat_1_R1.fastq.gz,input/fastq/treat_1_R2.fastq.gz,forward,treatment
+TREATMENT_REP2,input/fastq/treat_2_R1.fastq.gz,input/fastq/treat_2_R2.fastq.gz,forward,treatment</pre>
+
+      <p>The contrastsheet defines the biological comparison:</p>
+      <pre>contrast,treatment,control
+treatment_vs_control,treatment,control</pre>
+
+      <h3>Phoenix command pattern</h3>
+      <p>Use <code>-params-file</code> for biological parameters. Keep <code>-c</code> for infrastructure settings such as SLURM queues, memory, and local Phoenix configuration.</p>
+      <pre>nextflow run nf-core/rnasplice \
+  -r 1.0.4 \
+  --input input/rnasplice_samplesheet.csv \
+  --contrasts input/rnasplice_contrasts.csv \
+  --source fastq \
+  --fasta input/reference/genome.fa \
+  --gtf input/annotation/genes.gtf \
+  --outdir results/rnasplice \
+  -profile singularity \
+  -params-file configs/rnasplice_params.yaml</pre>
+
+      <h3>Plant data cautions</h3>
+      <ul>
+        <li>Splicing analysis is annotation-sensitive. Poor transcript models can create misleading DTU or event-level calls.</li>
+        <li>Use the same genome and annotation family as the main RNA-seq run. Mixing references breaks interpretability.</li>
+        <li>Prefer clear, replicated contrasts. Alternative splicing methods are not a rescue for weak experimental design.</li>
+        <li>For non-model plant genomes, inspect high-value genes manually in a genome browser before treating splicing events as final biology.</li>
+      </ul>
+
+      <div class="official-link-grid" aria-label="Official rnasplice references">
+        <a href="https://nf-co.re/rnasplice/1.0.4/">Official nf-core/rnasplice page</a>
+        <a href="https://nf-co.re/rnasplice/1.0.4/docs/usage/">Usage documentation</a>
+        <a href="https://nf-co.re/rnasplice/1.0.4/parameters/">Parameters</a>
+        <a href="https://nf-co.re/rnasplice/1.0.4/docs/output/">Output documentation</a>
+        <a href="https://github.com/nf-core/rnasplice">GitHub repository</a>
+      </div>
+    </section>
+
+    <section class="content-card" id="differentialabundance">
+      <h2>nf-core/differentialabundance</h2>
+      <p><strong>This guide targets nf-core/differentialabundance v1.5.0.</strong> Pin runs with <code>nextflow run nf-core/differentialabundance -r 1.5.0</code>. The pipeline analyses feature-by-sample abundance matrices, including RNA-seq count matrices, and generates differential statistics plus reporting outputs.</p>
+      <p><a href="../nf-core-differentialabundance-hpc-guide/index.html#before-you-start">Open the standalone differentialabundance HPC guide</a>.</p>
+
+      <div class="decision-strip">
+        <div class="decision-card">
+          <strong>Use differentialabundance when</strong>
+          <p>You already have a clean gene-level matrix, sample metadata, and a planned contrast, and you want a reproducible DESeq2/limma/GSEA report.</p>
+        </div>
+        <div class="decision-card">
+          <strong>Keep the Workbench for</strong>
+          <p>Interactive exploration, bespoke Tucker Lab reporting, teaching, and custom visual summaries that are outside the standard nf-core pipeline run.</p>
+        </div>
+      </div>
+
+      <h3>Position in the RNA-seq workflow</h3>
+      <p>This chapter starts after the main RNA-seq run has produced quantification outputs and the user has assembled or selected the correct matrix. It should not be used to hide uncertainty about sample grouping, annotation, or transcript-to-gene summarization.</p>
+      <ul>
+        <li><strong>Standard path:</strong> use a gene-level abundance/count matrix with matching sample metadata.</li>
+        <li><strong>RNA-seq profile:</strong> start with <code>-profile rnaseq,singularity</code> for DESeq2-style RNA-seq analysis.</li>
+        <li><strong>GSEA path:</strong> use <code>-profile rnaseq_deseq2_gsea,singularity</code> when curated gene sets are available and biologically appropriate.</li>
+        <li><strong>limma-voom path:</strong> use <code>-profile rnaseq_limma,singularity</code> when that model is the chosen statistical design.</li>
+      </ul>
+
+      <h3>Required inputs</h3>
+      <p>The core RNA-seq run needs a matrix, sample metadata, and contrasts:</p>
+      <pre>sample,condition,batch
+CONTROL_REP1,control,A
+CONTROL_REP2,control,B
+TREATMENT_REP1,treatment,A
+TREATMENT_REP2,treatment,B</pre>
+
+      <pre>gene_id	CONTROL_REP1	CONTROL_REP2	TREATMENT_REP1	TREATMENT_REP2
+GeneA	120	98	340	310
+GeneB	44	51	20	18</pre>
+
+      <pre>contrasts:
+  - id: treatment_vs_control
+    variable: condition
+    reference: control
+    target: treatment</pre>
+
+      <h3>Phoenix command pattern</h3>
+      <p>Use profile names to choose the analysis method. Do not override <code>--differential_method</code> manually when an analysis profile already sets it.</p>
+      <pre>nextflow run nf-core/differentialabundance \
+  -r 1.5.0 \
+  -profile rnaseq,singularity \
+  --input input/differentialabundance_samplesheet.csv \
+  --contrasts input/differentialabundance_contrasts.yaml \
+  --matrix input/gene_counts_matrix.tsv \
+  --gtf input/annotation/genes.gtf \
+  --outdir results/differentialabundance \
+  -params-file configs/differentialabundance_params.yaml</pre>
+
+      <h3>Tucker Lab split</h3>
+      <ul>
+        <li><strong>nf-core/differentialabundance:</strong> reproducible standard pipeline, fixed version, audit-ready outputs, Quarto report, optional ShinyNGS app.</li>
+        <li><strong>RNA-seq Downstream Workbench:</strong> local interactive exploration and custom lab-facing visual interpretation after the standard outputs exist.</li>
+        <li><strong>Do not duplicate responsibility:</strong> the Workbench should not silently rerun a different statistical model unless that is explicit in the report.</li>
+      </ul>
+
+      <h3>Plant data cautions</h3>
+      <ul>
+        <li>Gene IDs in the matrix, GTF, and any gene set files must use the same identifier system.</li>
+        <li>For non-model plants, curated GMT gene sets may be incomplete; document how gene sets were created or mapped.</li>
+        <li>Batch columns should be explicit in the samplesheet even if they are not used in the first model.</li>
+      </ul>
+
+      <div class="official-link-grid" aria-label="Official differentialabundance references">
+        <a href="https://nf-co.re/differentialabundance/1.5.0/">Official nf-core/differentialabundance page</a>
+        <a href="https://nf-co.re/differentialabundance/1.5.0/parameters/">Parameters</a>
+        <a href="https://nf-co.re/differentialabundance/1.5.0/docs/output/">Output documentation</a>
+        <a href="https://github.com/nf-core/differentialabundance">GitHub repository</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>Reproducible · Secure · Resumable · Shareable</footer>
+</body>
+</html>

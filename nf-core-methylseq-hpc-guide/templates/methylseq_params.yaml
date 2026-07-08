@@ -1,0 +1,14 @@
+---
+input: "input/methylseq_samplesheet.csv"
+outdir: "results/methylseq"
+fasta: "input/reference/genome.fa"
+igenomes_ignore: true
+
+# bismark is the conservative default. Other valid routes include bwameth,
+# bismark_hisat, and bwamem for selected TAPS/rastair workflows.
+aligner: "bismark"
+
+# Set according to assay chemistry.
+taps: false
+pbat: false
+save_reference: true

@@ -1,0 +1,87 @@
+## Imported Claude Cowork project instructions
+
+接力 Prompt（新对话粘贴这一整段）
+
+我在用 Cowork 继续一个已经进行中的项目，请先读下面的现状，再从「当前首要任务」开始做。全程中文回复，设计要美观。
+
+项目
+
+给 Tyerman Lab（植物方向，Adelaide）做一个 nf-core HPC 分析指南的「合集网站（hub）」。已有两个做好的静态指南网站，要把更多 nf-core pipeline 的指南逐个加进来，用一个蒙德里安（Piet Mondrian）风格的首页作为入口。
+
+文件位置（都在我已连接的文件夹里）
+
+
+根/未来仓库：/Volumes/TyermanLab1/projects/rna-seq_guide_agent/
+
+index.html —— 仓库根重定向页（自动跳到 combined-guide/）
+combined-guide/index.html —— 蒙德里安风格 hub 首页（当前要美化的就是它）
+combined-guide/ROADMAP.md、DEPLOY.md、HANDOFF_PROMPT.md、OLD_RNASEQ_REPO_index.html
+nf-core-rnaseq-hpc-guide/ —— 已上线指南（紫色主题，含 style.css，已加「← All guides」导航）
+nf-core-cutandrun-hpc-guide/ —— 已上线指南（玫粉主题）
+
+
+
+
+
+当前首要任务
+
+把 combined-guide/index.html 的首页做得更蒙德里安、更美观。 现在这版太规整、像普通网格，丢了艺术感。要求：
+
+
+粗黑线分隔、大小悬殊的矩形色块、几块高饱和色散落在白/米色之间、不对称但平衡（真正的蒙德里安构图）。
+两个已上线指南（RNA-seq=紫、CUT&Run=玫粉）用饱和色、可点击、hover 时格子放大并展开 chips + 一个放大的「Enter」按钮；hover 用 CSS :has() 让网格重排、挤压相邻格子。
+其余 pipeline 用「Coming soon」浅色占位格，浅色调=各自未来的主题色预览，也要能 hover 放大。
+要有一些空白格增加呼吸感，但整体不能太规整、要美。
+复用 ../nf-core-rnaseq-hpc-guide/style.css 拿字体/配色变量。占位格点了跳对应 guide、主入口链接带 #before-you-start 以跳过各站开场动画。
+
+
+每个 pipeline 的主题色（各不相同）
+
+RNA-seq 紫 #6b46c1｜CUT&Run 玫粉 #bf4d7a｜ATAC-seq 绿 #2f7d4a｜methylseq 琥珀｜smRNA-seq 青｜scRNA-seq 蓝｜fetchngs 石板灰(工具)｜differentialabundance 珊瑚(工具)。
+
+建指南的规范（全站统一、整洁干净、DRY）
+
+
+命名 nf-core-<pipeline>-hpc-guide，和现有两个一致。
+精简干净版：核心页面（index 工作流 + documents + faq）+ 适配好的 scripts/、templates/，不要放大体积 demo 数据。
+每个新指南复用现有设计语言（同一套 style.css + 该 pipeline 的主题色覆盖），导航栏最右加「← All guides」回 ../combined-guide/。
+建好后把 hub 首页对应的占位格从 .soon 翻成正式 a.cell 链接。
+只用在维护的 pipeline；nanoseq（已被 Oxford Nanopore EPI2ME wf-* + Dorado 取代）、chipseq（和 CUT&Run 重叠）不做。
+
+
+建设顺序（已确认全部要建）
+
+
+ATAC-seq（先做，绿色）
+methylseq + smRNA-seq（会产小 RNA 数据，做）
+scRNA-seq（会做单细胞，做）
+fetchngs + differentialabundance（通用工具类）
+rnasplice —— 不单独设格，作为 RNA-seq 指南内部的进阶章节
+
+注意：differentialabundance 和现有的 RNA-seq Downstream Workbench（另一个文件夹里的 R/Shiny）功能重叠，建前要定分工。
+
+
+
+
+
+ATAC-seq 的准确事实（已从 nf-core/atacseq 官方 usage 核实，建 index 用）
+
+
+最新稳定版 2.1.2；用 -r 2.1.2 固定版本。
+samplesheet 4 列表头：sample,fastq_1,fastq_2,replicate（replicate 从 1 开始；同 sample 同 replicate 的多行=技术重复会自动合并）。用对照做 peak calling 时加 --with_control 并加列 control,control_replicate。
+典型命令：nextflow run nf-core/atacseq -r 2.1.2 --input samplesheet.csv --outdir ./results --genome GRCh37 --read_length 150 -profile singularity（HPC 用 singularity）。
+参数建议放 -params-file params.yaml；不要用 -c 传参数（只用于资源/基础设施调整）。
+参考基因组最少要 FASTA + GTF；建索引时加 --save_reference 复用。植物基因组走自备 FASTA/GTF（非 iGenomes）。
+HPC 提示：export NXF_OPTS='-Xms1g -Xmx4g'；nextflow 用 screen/tmux 或 -bg 后台跑；固定版本保证可复现。
+工作流步骤：QC(FastQC) → 接头修剪(Trim Galore) → 比对(BWA) → 过滤(去重/去线粒体/blacklist) → peak calling(MACS2) → consensus peaks + 注释(HOMER) → QC 汇总(MultiQC, 含 TSS/片段长度分布等 ATAC 特有指标)。
+
+
+部署方案（已定，文件已备好，我没法用你的 GitHub 凭据 push）
+
+
+统一成一个 GitHub Pages 仓库（默认名 nf-core-hpc-guides）：根 index 跳到 combined-guide/，各 guide 作子目录。rna-seq_guide_agent/ 结构即仓库。
+push 前先删掉各 guide 里的嵌套 .git（rnaseq 的 2.9G 已删）。
+老的 rnaseq 独立链接：把 OLD_RNASEQ_REPO_index.html 当老仓库的 index.html，自动重定向到新 hub。细节见 combined-guide/DEPLOY.md。
+
+
+请先确认你能读到 /Volumes/TyermanLab1/projects/rna-seq_guide_agent/，然后从「当前首要任务」开始把首页美化成地道蒙德里安风。

@@ -1,0 +1,3138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CUT&amp;Run HPC Guide</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body>
+  <div class="intro-overlay" id="introOverlay" aria-hidden="true">
+    <button class="intro-skip" type="button" aria-label="Skip intro">×</button>
+    <div class="intro-scene" role="button" tabindex="0" aria-label="Start">
+      <div class="intro-copy">
+        <h1>CUT&amp;Run HPC Guide</h1>
+        <p>A beginner-friendly step-by-step guide for running nf-core/cutandrun on HPC</p>
+        <button class="intro-start" id="introStart" type="button" aria-label="Start">Start</button>
+      </div>
+    </div>
+  </div>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand">
+      <div class="nav-title">CUT&amp;Run HPC Guide</div>
+      <div class="nav-subtitle">From FASTQ to peaks and coverage tracks using the nf-core/cutandrun pipeline on Phoenix.</div>
+    </div>
+    <div class="nav-links">
+      <a class="active" href="index.html">Workflow</a>
+      <a href="documents.html">Documents</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav>
+
+  <main class="hands-page">
+    <section class="workflow-panel compact-workflow" aria-label="Interactive workflow">
+      <button class="prereq-tab active" type="button" aria-selected="true">
+        <span class="prereq-tab-icon" aria-hidden="true">★</span>
+        <strong>Before You Start — Prerequisites</strong>
+      </button>
+      <div class="step-tabs" role="tablist" aria-label="Workflow steps">
+        <button class="step-tab local" type="button" data-step="1" aria-selected="false">
+          <span class="step-num">1</span>
+          <strong>Initial Project</strong>
+        </button>
+        <button class="step-tab local" type="button" data-step="2">
+          <span class="step-num">2</span>
+          <strong>Validate Inputs</strong>
+        </button>
+        <button class="step-tab local" type="button" data-step="3">
+          <span class="step-num">3</span>
+          <strong>Pipeline Configure</strong>
+        </button>
+        <button class="step-tab local" type="button" data-step="4">
+          <span class="step-num">4</span>
+          <strong>Upload to Phoenix</strong>
+        </button>
+        <button class="step-tab hpc" type="button" data-step="5">
+          <span class="step-num">5</span>
+          <strong>Preflight Validation</strong>
+        </button>
+        <button class="step-tab hpc" type="button" data-step="6">
+          <span class="step-num">6</span>
+          <strong>Run &amp; Monitor</strong>
+        </button>
+        <button class="step-tab local" type="button" data-step="7">
+          <span class="step-num">7</span>
+          <strong>Download Results</strong>
+        </button>
+      </div>
+      <div class="sidebar-documents" aria-label="Documentation">
+        <a href="documents.html">Documents</a>
+        <a href="../combined-guide/index.html">← All guides</a>
+      </div>
+      <div class="sidebar-downloads" aria-label="Version information">
+        <h2>Versions</h2>
+        <dl class="version-block" aria-label="Version information">
+          <div><dt>Guide Version</dt><dd>v1.0.0</dd></div>
+          <div><dt>Template Version</dt><dd>v1.0.0</dd></div>
+          <div><dt>Compatible nf-core/cutandrun</dt><dd>3.2.2</dd></div>
+          <div><dt>Last Updated</dt><dd>2026-06-24</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="hands-lower">
+      <section class="step-detail-card" aria-live="polite">
+        <article id="before-you-start" class="step-detail active" data-step-panel="prereq">
+          <div class="step-title-row">
+            <h2>Before You Start — Prerequisites</h2>
+            <span class="context-pill local-pill">Local</span>
+          </div>
+          <p class="step-purpose">Set these up once before working through the steps below.</p>
+          <ul class="prereq-list">
+            <li>Confirm you have Phoenix access from Adelaide Uni: <a href="https://staff.adelaide.edu.au/research-and-innovation/access-research-infrastructure/hpc-and-digital-infrastructure/phoenix-hpc/" target="_blank" rel="noopener">Request Phoenix Access</a>.
+              <div class="simple-path-box">
+                <div class="simple-path-row">
+                  <label for="hpcUser"><strong>Phoenix username</strong></label>
+                  <input id="hpcUser" type="text" autocomplete="off" placeholder="a1234567">
+                  <label for="hpcHost"><strong>Phoenix login host</strong></label>
+                  <select id="hpcHost">
+                    <option value="p2-log-1.hpc.adelaide.edu.au">p2-log-1.hpc.adelaide.edu.au</option>
+                    <option value="p2-log-2.hpc.adelaide.edu.au" selected>p2-log-2.hpc.adelaide.edu.au</option>
+                  </select>
+                </div>
+              </div>
+            </li>
+            <li>Use a local bash-style terminal for all local commands.</li>
+            <li><strong>Basic terminal (linux) skills.</strong> For this workflow, you only need to know:
+              <ul>
+                <li><code>cd</code> &mdash; go to a folder</li>
+                <li><code>scripts/make_samplesheet.sh</code> &mdash; run a small script with bash (local checks)</li>
+                <li><code>sbatch scripts/run.sh</code> &mdash; submit an <code>nf-core/cutandrun</code> run to SLURM on Phoenix (HPC; never run it directly on the login node)</li>
+                <li>Less important: <code>ls</code> list files, <code>pwd</code> show the current folder path, <code>mkdir</code> create a folder</li>
+              </ul>
+            </li>
+            <li>Get a basic understanding of how the nf-core/cutandrun pipeline works first &mdash; see the <a href="documents.html#nf-core-pipeline">Documents</a> page.</li>
+          </ul>
+        </article>
+        <article class="step-detail" data-step-panel="1">
+          <div class="step-title-row">
+            <h2>Step 1 — Initial Project</h2>
+            <span class="context-pill local-pill">Local</span>
+          </div>
+          <p class="step-purpose">Download a ready-to-use template, confirm Phoenix access, and record the local folder path before preparing inputs.</p>
+          <div class="action-notes-grid has-structure">
+            <div class="action-stack">
+            <div class="action-block">
+                <p><strong>What You Do:</strong></p>
+                <ol>
+                  <li>Enter your project details (optional):
+                    <div class="simple-path-box">
+                      <div class="project-meta-grid">
+                        <label for="projectName"><strong>Project name</strong></label>
+                        <label for="projectOwner"><strong>Project owner</strong></label>
+                        <input id="projectName" type="text" autocomplete="off" placeholder="MY_CUTANDTAG_PROJECT_202606">
+                        <input id="projectOwner" type="text" autocomplete="off" placeholder="Your name">
+                        <div class="field-label-row wide">
+                          <label for="projectDescription"><strong>Project description</strong></label>
+                          <details class="info-popover">
+                            <summary aria-label="Project metadata help">i</summary>
+                            <p>Identification only &mdash; written to <code>configure.yaml</code> and <code>PROJECT_INFO.md</code>; does not affect the pipeline run. The project name is used to name the download below (and the unzipped folder); if left blank, the download keeps a versioned name. Tip: use English letters, numbers, <code>_</code> or <code>-</code>, since this becomes a folder name used on Phoenix.</p>
+                          </details>
+                        </div>
+                        <textarea class="wide" id="projectDescription" autocomplete="off" placeholder="Describe this CUT&amp;Tag / CUT&amp;RUN study"></textarea>
+                      </div>
+                    </div>
+                  </li>
+                  <li>Download data package:
+                    <div class="step-download-row">
+                      <a id="dlTemplate" class="demo-button" href="demo/template_project_v1.0.0.zip" download="template_project_v1.0.0.zip">
+                        <span class="dl-title">Download Template v1.0.0</span>
+                        <span class="dl-sub">Empty project for your own data</span>
+                      </a>
+                    </div>
+                  </li>
+                  <li>Or try the demo:
+                    <div class="step-download-row">
+                      <a id="dlDemo" class="demo-button" href="demo/demo_project_v1.0.0.zip" download="demo_project_v1.0.0.zip">
+                        <span class="dl-title">Download Demo Project v1.0.0</span>
+                        <span class="dl-sub">Small example to try the workflow</span>
+                      </a>
+                    </div>
+                  </li>
+                  <li>Unzip the project on your local computer, check the folder structure, and put the folder path below.
+                    <div class="simple-path-box">
+                      <label for="localPath"><strong>Local working folder</strong></label>
+                      <input id="localPath" type="text" autocomplete="off" placeholder="/Users/yourname/cutandrun_projects/MY_CUTANDTAG_PROJECT_202606">
+                      <p>Leave blank to use the Project name as the folder name. If you type a path here, local commands and the Phoenix project folder will use this path instead.</p>
+                    </div>
+                  </li>
+                </ol>
+            </div>
+            </div>
+            <div class="pipeline-side">
+              <details class="notes-block template-structure-block">
+                <summary>Template structure</summary>
+                <div class="tree-legend" aria-label="Template structure legend">
+                <span><i class="source-dot source-template"></i>In the template</span>
+                <span><i class="source-dot source-user"></i>You provide</span>
+                <span><i class="source-dot source-script"></i>Script generated</span>
+                <span><i class="source-dot source-pipeline"></i>run.sh output</span>
+              </div>
+              <pre class="structure-tree"><span>project_root/</span><span class="tree-group">├── input/</span><span>│   ├── <b class="source-tag user" title="Load in: FASTQ files">fastq/</b></span><span>│   ├── <b class="source-tag user" title="Load in: genome FASTA">reference/</b></span><span>│   ├── <b class="source-tag user" title="Load in: GTF annotation">annotation/</b></span><span>│   ├── <b class="source-tag user" title="Load in: spike-in FASTA (E. coli K12)">spikein/</b></span><span>│   └── <b class="source-tag script" title="Script generated by Step 2 make_samplesheet.sh">samplesheet.csv</b></span><span class="tree-group">├── configs/</span><span>│   └── <b class="source-tag script" title="Script generated by Step 3 configure.sh">configure.yaml</b></span><span class="tree-group">├── <b class="source-tag template" title="ZIP template">scripts/</b></span><span>│   ├── <b class="source-tag template" title="ZIP template, used in Step 2">make_samplesheet.sh</b></span><span>│   ├── <b class="source-tag template" title="ZIP template, used in Step 2">input_validate.sh</b></span><span>│   ├── <b class="source-tag template" title="ZIP template, used in Step 3">configure.sh</b></span><span>│   ├── <b class="source-tag template" title="ZIP template, used in Step 4">upload_to_hpc.sh</b></span><span>│   ├── <b class="source-tag template" title="ZIP template, used in Step 5">smoke_run.sh</b></span><span>│   ├── <b class="source-tag template" title="ZIP template, used in Step 5">one_sample_run.sh</b></span><span>│   ├── <b class="source-tag template" title="ZIP template, used in Step 6">run.sh</b></span><span>│   ├── <b class="source-tag template" title="ZIP template, used in Step 6">monitor_run.sh</b></span><span>│   ├── <b class="source-tag template" title="ZIP template, used in Step 7">download_results.sh</b></span><span>│   └── <b class="source-tag template" title="ZIP template, optional report">make_report.R</b></span><span class="tree-group">├── reports/</span><span>│   ├── <b class="source-tag script" title="Script generated by Step 2 input_validate.sh">input_validation_report.md</b></span><span>│   ├── <b class="source-tag script" title="Script generated by Step 5 smoke_run.sh">smoke_test_report.md</b></span><span>│   └── <b class="source-tag script" title="Script generated by Step 5 one_sample_run.sh">one_sample_validation_report.md</b></span><span class="tree-group">├── <b class="source-tag script" title="Validation output">checks/</b></span><span>│   ├── <b class="source-tag script" title="Step 5 preflight output">preflight_preview/</b></span><span>│   ├── <b class="source-tag script" title="Step 5 smoke test output">smoke_test/</b></span><span>│   └── <b class="source-tag script" title="Step 5 one-sample validation output">one_sample_validation/</b></span><span class="tree-group">├── <b class="source-tag script" title="Script generated">logs/</b></span><span class="tree-group">├── <b class="source-tag pipeline" title="Step 6 full run output only">results/</b></span><span class="tree-group">├── <b class="source-tag pipeline" title="Nextflow intermediate cache; keep for resume">work/</b></span><span class="tree-group">├── <b class="source-tag template" title="ZIP template, SLURM executor limits (Step 6)">nextflow.config</b></span><span class="tree-group">├── <b class="source-tag template" title="ZIP template">README.md</b></span><span class="tree-group">└── <b class="source-tag script" title="Script generated by Step 3 configure.sh">PROJECT_INFO.md</b></span></pre>
+              </details>
+            </div>
+          </div>
+          <p class="step-tip"><strong>Tips:</strong> this project runs in two places &mdash; on your local computer and on Phoenix (the HPC). The colour of each command box tells you where to run it: <span class="tip-local">green</span> means run it locally, and <span class="tip-hpc">purple</span> means run it on Phoenix.</p>
+        </article>
+
+        <article class="step-detail" data-step-panel="2">
+          <div class="step-title-row">
+            <h2>Step 2 — Validate Inputs</h2>
+            <span class="context-pill local-pill">Local</span>
+          </div>
+          <p class="step-purpose">Place FASTQ, reference genome, GTF annotation, and the spike-in FASTA in the project, then generate and validate the samplesheet before upload.</p>
+          <div class="action-notes-grid">
+            <div class="action-block step2-action-block">
+              <p><strong>What You Do:</strong></p>
+              <ol>
+            <li>Add FASTQ files in <code>input/fastq/</code>.</li>
+            <li>Add the reference genome to <code>input/reference/</code>.</li>
+            <li>Add the GTF annotation to <code>input/annotation/</code> (convert a GFF3 with <code>gffread genes.gff3 -T -o genes.gtf</code>).</li>
+            <li>Add the spike-in genome FASTA to <code>input/spikein/</code> (E. coli K12 MG1655 by default; needed for Spikein normalisation).</li>
+            <li>Open your local terminal and move into your local project folder, run:
+              <pre data-command="local-cd"></pre>
+            </li>
+            <li>Generate <code>input/samplesheet.csv</code>, run:
+              <pre data-command="step2-make"></pre>
+            </li>
+            <li>Open <code>input/samplesheet.csv</code> and manually edit it (<a href="documents.html#samplesheet-format">samplesheet spec</a>): set <code>group</code>, <code>replicate</code>, and the IgG <code>control</code> for each row.</li>
+            <li>Validate files, pairs, group/replicate/control, references, annotation, scripts, and upload size, run:
+              <pre data-command="step2-validate"></pre>
+            </li>
+              </ol>
+            </div>
+            <div class="pipeline-side">
+            <details class="notes-block pipeline-does-block">
+              <summary>What Scripts Will Do</summary>
+              <p><code>make_samplesheet.sh</code></p>
+              <ul>
+                <li>Scan <code>input/fastq/</code> for paired FASTQ files (<code>.fastq.gz</code>, <code>.fq.gz</code>, <code>.fastq</code>, <code>.fq</code>), and warn if any are uncompressed since nf-core/cutandrun expects gzipped FASTQ</li>
+                <li>Match R1/R2 (or _1/_2) pairs and write the <code>group,replicate,fastq_1,fastq_2,control</code> header with a best-effort group name, <code>replicate</code> 1, and an empty <code>control</code></li>
+                <li>Flag unmatched FASTQ files; stop with an error if no paired samples are found</li>
+                <li>Remind you to edit group names, replicate numbers, and the IgG control column before continuing</li>
+                <li>Do not overwrite an existing samplesheet unless explicitly requested</li>
+              </ul>
+              <p><code>input_validate.sh</code></p>
+              <ul>
+                <li>Check FASTQ files exist and paired-end files match</li>
+                <li>Check the header is <code>group,replicate,fastq_1,fastq_2,control</code>, group names are valid (no spaces or commas), and replicate is an integer</li>
+                <li>Check every <code>control</code> value matches an existing group name</li>
+                <li>Check reference, GTF annotation, and spike-in FASTA exist, and warn if the annotation looks like GFF3</li>
+                <li>Warn if annotation contig IDs are missing from the FASTA headers</li>
+                <li>Estimate upload size and write <code>reports/input_validation_report.md</code></li>
+              </ul>
+            </details>
+            </div>
+          </div>
+          <div class="script-source">
+            <details>
+              <summary>View <code>scripts/make_samplesheet.sh</code> source</summary>
+              <div class="code-block">
+                <button class="copy-btn" type="button">Copy</button>
+                <pre><code>#!/usr/bin/env bash
+set -euo pipefail
+
+FASTQ_DIR="${FASTQ_DIR:-input/fastq}"
+SAMPLESHEET="${SAMPLESHEET:-input/samplesheet.csv}"
+FORCE="${FORCE:-false}"
+REPORT="reports/input_validation_report.md"
+
+mkdir -p "$(dirname "$SAMPLESHEET")" reports
+
+if [[ ! -d "$FASTQ_DIR" ]]; then
+  echo "FASTQ directory not found: $FASTQ_DIR" &gt;&amp;2
+  exit 1
+fi
+
+if [[ -f "$SAMPLESHEET" &amp;&amp; "$FORCE" != "true" ]]; then
+  existing_rows="$(awk 'NR &gt; 1 &amp;&amp; $0 !~ /^[[:space:]]*$/ {count++} END {print count + 0}' "$SAMPLESHEET")"
+  if [[ "$existing_rows" -gt 0 ]]; then
+    echo "Samplesheet exists with $existing_rows data row(s): $SAMPLESHEET"
+    echo "Set FORCE=true to overwrite."
+    exit 0
+  fi
+  echo "Samplesheet exists but has no data rows; regenerating: $SAMPLESHEET"
+fi
+
+tmp="$(mktemp)"
+# nf-core/cutandrun samplesheet columns.
+echo "group,replicate,fastq_1,fastq_2,control" &gt; "$tmp"
+
+# Accept .fastq.gz, .fq.gz, .fastq and .fq, with R1/R2 or _1/_2 naming.
+# This best-effort scan sets group = sample base name, replicate = 1, and leaves
+# control empty. You MUST edit the result: assign biological replicate numbers,
+# group target samples under one group name, and set the control column to the
+# IgG/control group for each target (or leave blank and run with use_control off).
+find "$FASTQ_DIR" -type f \( -name '*.fastq.gz' -o -name '*.fq.gz' -o -name '*.fastq' -o -name '*.fq' \) |
+  sort | while IFS= read -r r1; do
+  base="$(basename "$r1")"
+  # Only start a pair from the read-1 file; derive its read-2 mate.
+  if [[ "$base" == *_R1_* || "$base" == *_R1.* ]]; then
+    r2="${r1/_R1/_R2}"
+  elif [[ "$base" == *_1.fastq.gz || "$base" == *_1.fq.gz || "$base" == *_1.fastq || "$base" == *_1.fq ]]; then
+    r2="${r1%_1.*}_2.${r1##*_1.}"
+  else
+    continue
+  fi
+  group="$(printf '%s' "$base" | sed -E 's/_(R?1)([_.].*)?$//')"
+  if [[ -f "$r2" ]]; then
+    echo "$group,1,$r1,$r2," &gt;&gt; "$tmp"
+  else
+    echo "- Unmatched R1 FASTQ (no R2 mate found): $r1" &gt;&gt; "$REPORT"
+  fi
+done
+
+data_rows=$(($(wc -l &lt; "$tmp") - 1))
+if [[ "$data_rows" -lt 1 ]]; then
+  rm -f "$tmp"
+  echo "ERROR: no paired FASTQ samples found in $FASTQ_DIR." &gt;&amp;2
+  echo "Checked .fastq.gz/.fq.gz/.fastq/.fq with R1/R2 or _1/_2 naming." &gt;&amp;2
+  echo "Confirm FASTQ files are present and paired, then re-run." &gt;&amp;2
+  exit 1
+fi
+
+mv "$tmp" "$SAMPLESHEET"
+echo "Wrote $SAMPLESHEET ($data_rows row(s))."
+
+# nf-core/cutandrun expects gzipped FASTQ; warn if any uncompressed files were used.
+if grep -qE '\.(fastq|fq),' "$SAMPLESHEET"; then
+  echo "WARNING: uncompressed FASTQ detected. nf-core/cutandrun expects gzipped FASTQ files (.fastq.gz / .fq.gz)." &gt;&amp;2
+  echo "         gzip your FASTQ files before running the pipeline." &gt;&amp;2
+  echo "- WARNING: uncompressed FASTQ in samplesheet; nf-core/cutandrun expects gzipped FASTQ (.fastq.gz / .fq.gz)." &gt;&gt; "$REPORT"
+fi
+
+echo "ACTION: open $SAMPLESHEET and edit it for your design:"
+echo "  - set 'group' to the antibody/target (and use the SAME group for biological replicates)"
+echo "  - set 'replicate' to 1, 2, 3 ... for each replicate within a group"
+echo "  - set 'control' to the IgG/control group name for each target row (or leave blank)"
+</code></pre>
+              </div>
+            </details>
+          </div>
+          <div class="script-source">
+            <details>
+              <summary>View <code>scripts/input_validate.sh</code> source</summary>
+              <div class="code-block">
+                <button class="copy-btn" type="button">Copy</button>
+                <pre><code>#!/usr/bin/env bash
+set -euo pipefail
+
+CONFIG="${CONFIG:-configs/configure.yaml}"
+REPORT="reports/input_validation_report.md"
+mkdir -p reports logs
+
+get_config() {
+  [[ -f "$CONFIG" ]] || return 0
+  awk -F': *' -v key="$1" '$1 == key { v=$2; gsub(/^[\042\047]+|[\042\047]+$/, "", v); print v; exit }' "$CONFIG"
+}
+
+SAMPLESHEET="${SAMPLESHEET:-$(get_config samplesheet)}"
+REFERENCE="${REFERENCE:-$(get_config reference)}"
+ANNOTATION="${ANNOTATION:-$(get_config annotation)}"
+SPIKEIN_FASTA="${SPIKEIN_FASTA:-$(get_config spikein_fasta)}"
+FASTQ_DIR="${FASTQ_DIR:-$(get_config fastq_dir)}"
+
+SAMPLESHEET="${SAMPLESHEET:-input/samplesheet.csv}"
+REFERENCE="${REFERENCE:-input/reference/genome.fa}"
+ANNOTATION="${ANNOTATION:-input/annotation/genes.gtf}"
+SPIKEIN_FASTA="${SPIKEIN_FASTA:-input/spikein/ecoli_K12_MG1655.fa}"
+FASTQ_DIR="${FASTQ_DIR:-input/fastq}"
+errors=0
+
+check_path() {
+  local path="$1"
+  if [[ -e "$path" ]]; then
+    echo "- OK: $path"
+  else
+    echo "- MISSING: $path"
+    errors=$((errors + 1))
+  fi
+}
+
+# Read a plain or gzipped text file.
+read_text() {
+  case "$1" in
+    *.gz) zcat "$1" 2&gt; /dev/null || gzip -dc "$1" ;;
+    *) cat "$1" ;;
+  esac
+}
+
+{
+  echo "# Input Validation Report"
+  echo
+  echo "Generated: $(date)"
+  echo
+  echo "## Required paths"
+  [[ -f "$CONFIG" ]] &amp;&amp; echo "- OK: $CONFIG" || echo "- INFO: $CONFIG not found yet; Step 2 uses default input paths before Step 3 configuration."
+  check_path "$SAMPLESHEET"
+  check_path "$REFERENCE"
+  check_path "$ANNOTATION"
+  check_path "$FASTQ_DIR"
+  if [[ -e "$SPIKEIN_FASTA" ]]; then
+    echo "- OK: $SPIKEIN_FASTA"
+  else
+    echo "- INFO: spike-in FASTA not found ($SPIKEIN_FASTA). Required for Spikein normalisation; download E. coli K12 MG1655 or set normalisation_mode to CPM/None."
+  fi
+  echo
+  echo "## Annotation format"
+  case "$ANNOTATION" in
+    *.gff | *.gff3 | *.gff.gz | *.gff3.gz)
+      echo "- WARNING: nf-core/cutandrun expects a GTF (--gtf), but the annotation looks like GFF3."
+      echo "  Convert once, e.g.: gffread $ANNOTATION -T -o input/annotation/genes.gtf"
+      ;;
+    *.gtf | *.gtf.gz) echo "- OK: GTF annotation" ;;
+    *) echo "- INFO: could not infer annotation format from the file name; cutandrun expects GTF." ;;
+  esac
+  echo
+  echo "## Samplesheet checks"
+  if [[ -f "$SAMPLESHEET" ]]; then
+    if head -n 1 "$SAMPLESHEET" | tr -d '\r' | grep -q '^group,replicate,fastq_1,fastq_2,control$'; then
+      echo "- OK: header"
+    else
+      echo "- ERROR: unexpected header (expected: group,replicate,fastq_1,fastq_2,control)"
+      errors=$((errors + 1))
+    fi
+    data_rows="$(awk -F, 'NR &gt; 1 &amp;&amp; $1 !~ /^[[:space:]]*$/ {count++} END {print count + 0}' "$SAMPLESHEET")"
+    if [[ "$data_rows" -lt 1 ]]; then
+      echo "- ERROR: samplesheet has no sample rows. Run scripts/make_samplesheet.sh after adding FASTQ files."
+      errors=$((errors + 1))
+    else
+      echo "- OK: $data_rows sample row(s)"
+    fi
+
+    # Collect the set of group names so control references can be checked.
+    groups="$(awk -F, 'NR&gt;1 &amp;&amp; $1 !~ /^[[:space:]]*$/ {print $1}' "$SAMPLESHEET" | tr -d '\r' | sort -u)"
+
+    # Per-row checks: group/control charset, integer replicate, FASTQ existence,
+    # and that any control value matches an existing group name.
+    # CR is stripped on the stream so CRLF samplesheets validate correctly.
+    while IFS=, read -r group replicate fastq_1 fastq_2 control _rest; do
+      [[ -z "$group" ]] &amp;&amp; continue
+
+      if [[ ! "$group" =~ ^[A-Za-z0-9._-]+$ ]]; then
+        echo "- BAD GROUP NAME: '$group' (use only letters, numbers, dot, underscore, hyphen; no spaces or commas)"
+        errors=$((errors + 1))
+      fi
+
+      if [[ ! "$replicate" =~ ^[0-9]+$ ]]; then
+        echo "- BAD REPLICATE: '$replicate' for group '$group' (must be a positive integer)"
+        errors=$((errors + 1))
+      fi
+
+      if [[ -n "$control" ]]; then
+        if ! grep -qxF "$control" &lt;&lt;&lt; "$groups"; then
+          echo "- CONTROL NOT A GROUP: '$control' (group '$group') is not one of the group names in this samplesheet"
+          errors=$((errors + 1))
+        fi
+      fi
+
+      for fq in "$fastq_1" "$fastq_2"; do
+        [[ -z "$fq" ]] &amp;&amp; continue
+        if [[ -f "$fq" ]]; then
+          echo "- OK FASTQ: $fq"
+        else
+          echo "- MISSING FASTQ: $fq"
+          errors=$((errors + 1))
+        fi
+      done
+    done &lt; &lt;(tail -n +2 "$SAMPLESHEET" | tr -d '\r')
+  fi
+  echo
+  echo "## Annotation contig check"
+  if [[ -f "$REFERENCE" &amp;&amp; -f "$ANNOTATION" ]]; then
+    fasta_ids="$(read_text "$REFERENCE" | awk '/^&gt;/ {print substr($1, 2)}' | sort -u)"
+    anno_ids="$(read_text "$ANNOTATION" | awk '$0 !~ /^#/ &amp;&amp; NF &gt; 0 {print $1}' | sort -u)"
+    if [[ -z "$fasta_ids" || -z "$anno_ids" ]]; then
+      echo "- INFO: could not read contig IDs; skipping contig match."
+    else
+      missing=0
+      while IFS= read -r contig; do
+        [[ -z "$contig" ]] &amp;&amp; continue
+        if ! grep -qxF "$contig" &lt;&lt;&lt; "$fasta_ids"; then
+          echo "- CONTIG NOT IN FASTA: $contig"
+          missing=$((missing + 1))
+        fi
+      done &lt;&lt;&lt; "$anno_ids"
+      if [[ "$missing" -gt 0 ]]; then
+        echo "- WARNING: $missing annotation contig ID(s) not found in FASTA headers; confirm the genome and annotation match (not a blocking error)."
+      else
+        echo "- OK: annotation contig IDs are present in the FASTA."
+      fi
+    fi
+  else
+    echo "- INFO: reference or annotation missing; skipping contig match."
+  fi
+  echo
+  echo "## Upload size estimate"
+  du -sh input configs scripts reports README.md 2&gt; /dev/null || true
+  echo
+  if [[ "$errors" -eq 0 ]]; then
+    echo "## Result"
+    echo "PASS"
+  else
+    echo "## Result"
+    echo "FAIL: $errors blocking issue(s). Fix these before upload."
+  fi
+} &gt; "$REPORT"
+
+echo "Wrote $REPORT"
+if [[ "$errors" -ne 0 ]]; then
+  exit 1
+fi
+</code></pre>
+              </div>
+            </details>
+          </div>
+        </article>
+
+        <article class="step-detail" data-step-panel="3">
+          <div class="step-title-row">
+            <h2>Step 3 — Pipeline Configure</h2>
+            <span class="context-pill local-pill">Local</span>
+          </div>
+          <p class="step-purpose">Choose the <code>nf-core/cutandrun</code> run options and generate <code>configs/configure.yaml</code> for this project.</p>
+          <div class="action-notes-grid">
+            <div class="action-block">
+              <p><strong>What You Do:</strong></p>
+              <ol>
+            <li>Open your local terminal and move into your local project folder, run:
+              <pre data-command="local-context"></pre>
+            </li>
+            <li>Choose the run options (<a href="documents.html#choose-pipeline-mode">how to decide</a>):
+              <div class="simple-path-box aligner-choice-box">
+                <div class="field-label-row">
+                  <label for="peakcallerMode"><strong>Peak caller</strong> (<code>--peakcaller</code>)</label>
+                  <details class="info-popover">
+                    <summary aria-label="nf-core defaults used">i</summary>
+                    <p>The aligner is always Bowtie2. All other nf-core/cutandrun options use the pipeline defaults; see the full <a href="https://nf-co.re/cutandrun/3.2.2/parameters/" target="_blank" rel="noopener">nf-core/cutandrun 3.2.2 parameters</a>.</p>
+                  </details>
+                </div>
+                <select id="peakcallerMode">
+                  <option value="seacr">SEACR (recommended, default)</option>
+                  <option value="macs2">MACS2</option>
+                  <option value="seacr,macs2">SEACR + MACS2 (run both)</option>
+                </select>
+                <p id="peakcallerHelp">SEACR (recommended, default): designed for the low-background, sparse signal typical of CUT&amp;Tag / CUT&amp;RUN.</p>
+                <div class="field-label-row">
+                  <label for="normalisationMode"><strong>Normalisation</strong> (<code>--normalisation_mode</code>)</label>
+                </div>
+                <select id="normalisationMode">
+                  <option value="Spikein">Spike-in (recommended, default)</option>
+                  <option value="CPM">CPM</option>
+                  <option value="RPKM">RPKM</option>
+                  <option value="BPM">BPM</option>
+                  <option value="None">None</option>
+                </select>
+                <div class="field-label-row">
+                  <label for="useControl"><strong>IgG control</strong> (<code>--use_control</code>)</label>
+                </div>
+                <select id="useControl">
+                  <option value="true">Use IgG control (default)</option>
+                  <option value="false">No control</option>
+                </select>
+              </div>
+            </li>
+            <li>Generate <code>configs/configure.yaml</code> for the selected options, run:
+              <pre data-command="step3-configure"></pre>
+            </li>
+              </ol>
+            </div>
+            <div class="pipeline-side">
+            <details class="notes-block pipeline-does-block">
+              <summary>What Scripts Will Do</summary>
+              <p><code>configure.sh</code></p>
+              <ul>
+                <li>Create <code>configs/configure.yaml</code> from the selected peak caller, normalisation mode, and control setting</li>
+                <li>Record local paths, Phoenix destination, output directory, work directory, and cache path</li>
+                <li>Scan project metadata, reference files, and the samplesheet</li>
+                <li>Estimate memory, CPU, and walltime from genome size and sample count where possible</li>
+                <li>Keep biological choices explicit so they can be reviewed before upload</li>
+              </ul>
+            </details>
+            </div>
+          </div>
+          <details class="notes-block notes-bottom">
+            <summary>Example <code>configs/configure.yaml</code> fields</summary>
+            <pre>project_name: MY_CUTANDTAG_PROJECT_202606
+project_description: Short one-line description of this CUT&amp;Tag study
+project_owner: Your Name
+guide_version: v1.0.0
+template_version: v1.0.0
+created_date: 2026-06-24
+pipeline_version: 3.2.2
+peakcaller: seacr
+normalisation_mode: Spikein
+use_control: true
+dedup_target_reads: true
+igg_scale_factor: "0.5"
+seacr_norm: "non"
+seacr_stringent: "stringent"
+macs2_narrow_peak: true
+macs2_qvalue: "0.01"
+macs_gsize: ""
+skip_heatmaps: false
+dt_calc_all_matrix: false
+fastq_dir: input/fastq
+samplesheet: input/samplesheet.csv
+reference: input/reference/genome.fa
+annotation: input/annotation/genes.gtf
+spikein_fasta: input/spikein/ecoli_K12_MG1655.fa
+spikein_genome: K12-MG1655
+blacklist: ""
+species: barley
+genome_size_gb: 4.5
+sample_count: 4
+hpc_user: your_username
+hpc_host: p2-log-2.hpc.adelaide.edu.au
+hpc_project_dir: /hpcfs/users/your_username/easy_cutandrun_projects/my_project
+profile: apptainer
+outdir: results
+workdir: work
+cache_dir: /scratchdata1/your_username/apptainer_cache
+memory: 64G
+cpu: 16
+walltime: 24.h</pre>
+            <ul class="config-field-notes">
+              <li><code>project_name</code>, <code>project_description</code>, and <code>project_owner</code> are identification only (also written to <code>PROJECT_INFO.md</code>) and do not affect the pipeline; <code>guide_version</code>, <code>template_version</code>, and <code>created_date</code> record provenance.</li>
+              <li><code>pipeline_version</code> pins <code>nf-core/cutandrun</code> (run with <code>-r</code>) so every run is reproducible.</li>
+              <li><code>peakcaller</code>, <code>normalisation_mode</code>, and <code>use_control</code> record the main biological choices; the aligner is always Bowtie2.</li>
+              <li><code>dedup_target_reads</code> controls whether target reads are deduplicated as well as control reads. nf-core's official default is control-only deduplication; this guide uses a conservative target/control-consistent default for control-aware plant CUT&amp;Tag projects. Set it to <code>false</code> if you intentionally want to preserve all target pileup.</li>
+              <li><code>igg_scale_factor</code>, <code>seacr_norm</code>, <code>seacr_stringent</code>, <code>macs2_qvalue</code>, and <code>macs2_narrow_peak</code> keep the relevant nf-core 3.2.2 peak-calling defaults explicit.</li>
+              <li><code>macs_gsize</code> is the effective genome size MACS2 needs when no iGenomes reference is used (only required when the peak caller includes <code>macs2</code>).</li>
+              <li><code>skip_heatmaps</code> controls deepTools heatmap/profile generation. MultiQC is still produced either way; protocol-style heatmaps require this to be <code>false</code> or can be generated later from bigWig tracks and peak BED files.</li>
+              <li><code>reference</code> and <code>annotation</code> point to the genome FASTA and the GTF; <code>spikein_fasta</code> is the spike-in genome (E. coli K12 MG1655 by default) aligned in every run; <code>blacklist</code> is an optional BED of problem regions.</li>
+              <li><code>hpc_user</code>, <code>hpc_host</code>, and <code>hpc_project_dir</code> define where the project will be uploaded and run on Phoenix.</li>
+              <li><code>outdir</code>, <code>workdir</code>, and <code>cache_dir</code> separate final results, Nextflow work files, and container/cache files.</li>
+              <li><code>memory</code>, <code>cpu</code>, and <code>walltime</code> are written into a Nextflow <code>process.resourceLimits</code> config; adjust if validation reports a resource problem.</li>
+            </ul>
+          </details>
+            <details class="notes-block notes-bottom">
+              <summary>How memory, CPU, and walltime are estimated</summary>
+              <p><code>configure.sh</code> first reads project metadata where available (<code>configs/project_metadata.tsv</code>), otherwise it infers values from your inputs: <strong>genome size</strong> from the reference FASTA (total base count &divide; 1,000,000,000 = GB) and <strong>sample count</strong> from <code>input/samplesheet.csv</code> (or the number of FASTQ pairs). It then applies these rules:</p>
+              <ul>
+                <li><strong>Memory</strong> &mdash; by genome size: &le;2&nbsp;GB &rarr; <code>32G</code>, &le;8&nbsp;GB &rarr; <code>64G</code>, &le;16&nbsp;GB &rarr; <code>96G</code>, larger &rarr; <code>128G</code> (the Bowtie2 genome-index build and alignment are the memory drivers).</li>
+                <li><strong>CPU</strong> &mdash; <code>16</code> (<code>24</code> if &ge;48 samples).</li>
+                <li><strong>Walltime</strong> &mdash; <code>24.h</code> (<code>48.h</code> if &ge;48 samples).</li>
+              </ul>
+              <p>These are starting estimates written to <code>configs/configure.yaml</code>. They become per-step caps via Nextflow <code>process.resourceLimits</code> &mdash; each pipeline step is submitted to SLURM as its own job within those limits. Species is recorded for identification only and does not change the numbers; genome size and sample count do. The <code>#SBATCH</code> headers in the run scripts size only the lightweight Nextflow <em>driver</em> job (1 CPU, small memory, long walltime), not the pipeline steps. Edit the estimates if Phoenix reports a resource problem.</p>
+            </details>
+            <details class="notes-block notes-bottom">
+              <summary>Notes</summary>
+              <ul>
+            <li>The script writes <code>configs/configure.yaml</code> automatically.</li>
+            <li><code>configure.sh</code> scans project files to infer species, genome size, and sample count, then estimates memory, CPU, and walltime.</li>
+            <li>Review <code>configs/configure.yaml</code> and quickly check the paths before opening it for editing.</li>
+            <li>SEACR is the default peak caller; switch to MACS2 (set <code>macs_gsize</code>) or run both if you prefer.</li>
+            <li>MACS2 is a classic ChIP-style peak caller and is commonly used in CUT&amp;Tag papers; SEACR was designed for sparse, low-background CUT&amp;RUN/CUT&amp;Tag-style data.</li>
+            <li>For control-aware runs, keep duplicate handling intentional: <code>dedup_target_reads: true</code> is conservative and keeps target/control comparable, while <code>false</code> preserves more target signal and follows the nf-core default.</li>
+            <li>Only override memory, CPU, walltime, scratch, and profile values if Phoenix needs different settings.</li>
+              </ul>
+            </details>
+          <div class="script-source">
+            <details>
+              <summary>View <code>scripts/configure.sh</code> source</summary>
+              <div class="code-block">
+                <button class="copy-btn" type="button">Copy</button>
+                <pre><code>#!/usr/bin/env bash
+set -euo pipefail
+
+CONFIG="${CONFIG:-configs/configure.yaml}"
+
+# Read a value from an existing configure.yaml (used as a fallback so details
+# entered once are remembered without re-typing them on the command line).
+get_config() {
+  [[ -f "$CONFIG" ]] || return 0
+  awk -F': *' -v key="$1" '$1 == key { v=$2; gsub(/^[\042\047]+|[\042\047]+$/, "", v); print v; exit }' "$CONFIG"
+}
+
+# CUT&amp;Tag / CUT&amp;RUN run choices (nf-core/cutandrun always aligns with Bowtie2).
+# Precedence: environment variable &gt; value saved in configure.yaml &gt; guide default.
+PEAKCALLER="${PEAKCALLER:-$(get_config peakcaller)}"
+PEAKCALLER="${PEAKCALLER:-seacr}"
+NORMALISATION_MODE="${NORMALISATION_MODE:-$(get_config normalisation_mode)}"
+NORMALISATION_MODE="${NORMALISATION_MODE:-Spikein}"
+USE_CONTROL="${USE_CONTROL:-$(get_config use_control)}"
+USE_CONTROL="${USE_CONTROL:-true}"
+SPIKEIN_GENOME="${SPIKEIN_GENOME:-K12-MG1655}"
+DEDUP_TARGET_READS="${DEDUP_TARGET_READS:-$(get_config dedup_target_reads)}"
+DEDUP_TARGET_READS="${DEDUP_TARGET_READS:-true}"
+IGG_SCALE_FACTOR="${IGG_SCALE_FACTOR:-$(get_config igg_scale_factor)}"
+IGG_SCALE_FACTOR="${IGG_SCALE_FACTOR:-0.5}"
+SEACR_NORM="${SEACR_NORM:-$(get_config seacr_norm)}"
+SEACR_NORM="${SEACR_NORM:-non}"
+SEACR_STRINGENT="${SEACR_STRINGENT:-$(get_config seacr_stringent)}"
+SEACR_STRINGENT="${SEACR_STRINGENT:-stringent}"
+MACS2_NARROW_PEAK="${MACS2_NARROW_PEAK:-$(get_config macs2_narrow_peak)}"
+MACS2_NARROW_PEAK="${MACS2_NARROW_PEAK:-true}"
+MACS2_QVALUE="${MACS2_QVALUE:-$(get_config macs2_qvalue)}"
+MACS2_QVALUE="${MACS2_QVALUE:-0.01}"
+MACS_GSIZE="${MACS_GSIZE:-$(get_config macs_gsize)}"
+MACS_GSIZE="${MACS_GSIZE:-}"
+SKIP_HEATMAPS="${SKIP_HEATMAPS:-$(get_config skip_heatmaps)}"
+SKIP_HEATMAPS="${SKIP_HEATMAPS:-false}"
+DT_CALC_ALL_MATRIX="${DT_CALC_ALL_MATRIX:-$(get_config dt_calc_all_matrix)}"
+DT_CALC_ALL_MATRIX="${DT_CALC_ALL_MATRIX:-false}"
+
+# Shared constants (keep in sync with the guide UI and templates).
+PIPELINE_VERSION="${PIPELINE_VERSION:-3.2.2}"
+GUIDE_VERSION="${GUIDE_VERSION:-v1.0.0}"
+TEMPLATE_VERSION="${TEMPLATE_VERSION:-v1.0.0}"
+CREATED_DATE="${CREATED_DATE:-$(date +%Y-%m-%d)}"
+
+# Project metadata (identification only; does not affect nf-core/cutandrun execution).
+# Precedence: environment variable &gt; value saved in configure.yaml &gt; empty.
+PROJECT_NAME="${PROJECT_NAME:-$(get_config project_name)}"
+PROJECT_DESCRIPTION="${PROJECT_DESCRIPTION:-$(get_config project_description)}"
+PROJECT_OWNER="${PROJECT_OWNER:-$(get_config project_owner)}"
+
+SPECIES="${SPECIES:-unknown}"
+GENOME_SIZE_GB="${GENOME_SIZE_GB:-}"
+SAMPLE_COUNT="${SAMPLE_COUNT:-}"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --peakcaller)
+      case "${2:-}" in
+        seacr | macs2 | seacr,macs2 | macs2,seacr) PEAKCALLER="$2" ;;
+        *)
+          echo "Unknown --peakcaller '${2:-}'. Choose: seacr, macs2, or seacr,macs2." &gt;&amp;2
+          exit 2
+          ;;
+      esac
+      shift 2
+      ;;
+    --normalisation)
+      case "${2:-}" in
+        Spikein | CPM | RPKM | BPM | None) NORMALISATION_MODE="$2" ;;
+        *)
+          echo "Unknown --normalisation '${2:-}'. Choose: Spikein, CPM, RPKM, BPM, None." &gt;&amp;2
+          exit 2
+          ;;
+      esac
+      shift 2
+      ;;
+    --no-control)
+      USE_CONTROL="false"
+      shift
+      ;;
+    --use-control)
+      USE_CONTROL="true"
+      shift
+      ;;
+    --dedup-target-reads)
+      DEDUP_TARGET_READS="true"
+      shift
+      ;;
+    --keep-target-duplicates)
+      DEDUP_TARGET_READS="false"
+      shift
+      ;;
+    --macs-gsize)
+      MACS_GSIZE="${2:-}"
+      shift 2
+      ;;
+    --skip-heatmaps)
+      SKIP_HEATMAPS="true"
+      shift
+      ;;
+    --with-heatmaps)
+      SKIP_HEATMAPS="false"
+      shift
+      ;;
+    *)
+      echo "Usage: bash scripts/configure.sh [--peakcaller seacr|macs2|seacr,macs2] [--normalisation Spikein|CPM|RPKM|BPM|None] [--no-control|--use-control] [--dedup-target-reads|--keep-target-duplicates] [--macs-gsize N] [--skip-heatmaps|--with-heatmaps]" &gt;&amp;2
+      exit 2
+      ;;
+  esac
+done
+
+LOCAL_PROJECT_DIR="${LOCAL_PROJECT_DIR:-$(pwd)}"
+# Precedence: environment variable &gt; value saved in configure.yaml &gt; placeholder.
+HPC_USER="${HPC_USER:-$(get_config hpc_user)}"
+HPC_USER="${HPC_USER:-your_username}"
+HPC_HOST="${HPC_HOST:-$(get_config hpc_host)}"
+HPC_HOST="${HPC_HOST:-p2-log-2.hpc.adelaide.edu.au}"
+HPC_PROJECT_DIR="${HPC_PROJECT_DIR:-$(get_config hpc_project_dir)}"
+HPC_PROJECT_DIR="${HPC_PROJECT_DIR:-/hpcfs/users/${HPC_USER}/easy_cutandrun_projects/$(basename "$LOCAL_PROJECT_DIR")}"
+FASTQ_DIR="${FASTQ_DIR:-input/fastq}"
+SAMPLESHEET="${SAMPLESHEET:-input/samplesheet.csv}"
+REFERENCE="${REFERENCE:-input/reference/genome.fa}"
+ANNOTATION="${ANNOTATION:-input/annotation/genes.gtf}"
+SPIKEIN_FASTA="${SPIKEIN_FASTA:-$(get_config spikein_fasta)}"
+SPIKEIN_FASTA="${SPIKEIN_FASTA:-input/spikein/ecoli_K12_MG1655.fa}"
+BLACKLIST="${BLACKLIST:-$(get_config blacklist)}"
+PROFILE="${PROFILE:-apptainer}"
+WORKDIR="${WORKDIR:-work}"
+OUTDIR="${OUTDIR:-results}"
+CACHE_DIR="${CACHE_DIR:-/scratchdata1/${HPC_USER}/apptainer_cache}"
+
+metadata_value() {
+  local key="$1"
+  local file="${PROJECT_METADATA:-configs/project_metadata.tsv}"
+  [[ -f "$file" ]] || return 0
+  awk -F'\t' -v key="$key" '$1 == key {print $2; exit}' "$file"
+}
+
+infer_species() {
+  local value
+  value="$(metadata_value species)"
+  if [[ -n "$value" ]]; then
+    echo "$value"
+    return
+  fi
+  basename "$(pwd)" | sed 's/[_-]/ /g'
+}
+
+infer_sample_count() {
+  local value
+  value="$(metadata_value sample_count)"
+  if [[ -n "$value" ]]; then
+    echo "$value"
+    return
+  fi
+  if [[ -f "$SAMPLESHEET" ]]; then
+    awk 'END {print (NR &gt; 0 ? NR - 1 : 0)}' "$SAMPLESHEET"
+    return
+  fi
+  if [[ -d "$FASTQ_DIR" ]]; then
+    find "$FASTQ_DIR" -type f \( -name '*.fastq.gz' -o -name '*.fq.gz' -o -name '*.fastq' -o -name '*.fq' \) 2&gt; /dev/null | sed -E 's/(_R?[12]|_1|_2)\.(fastq|fq)(\.gz)?$//' | sort -u | wc -l | tr -d ' '
+  else
+    echo 0
+  fi
+}
+
+infer_genome_size_gb() {
+  local value
+  value="$(metadata_value genome_size_gb)"
+  if [[ -n "$value" ]]; then
+    echo "$value"
+    return
+  fi
+  if [[ -f "$REFERENCE" ]]; then
+    case "$REFERENCE" in
+      *.gz) zcat "$REFERENCE" 2&gt; /dev/null || gzip -dc "$REFERENCE" ;;
+      *) cat "$REFERENCE" ;;
+    esac | awk 'BEGIN {n=0} /^&gt;/ {next} {gsub(/[[:space:]]/, ""); n += length($0)} END {printf "%.2f", n/1000000000}'
+    return
+  fi
+  echo 0
+}
+
+if [[ "$SPECIES" == "unknown" ]]; then
+  SPECIES="$(infer_species)"
+fi
+if [[ -z "$GENOME_SIZE_GB" ]]; then
+  GENOME_SIZE_GB="$(infer_genome_size_gb)"
+fi
+if [[ -z "$SAMPLE_COUNT" ]]; then
+  SAMPLE_COUNT="$(infer_sample_count)"
+fi
+
+# The memory driver in nf-core/cutandrun is the Bowtie2 genome index build and
+# the Bowtie2 alignment. Bowtie2 is lighter than STAR, but large plant genomes
+# (e.g. barley ~4.5 GB) still need a generous starting estimate.
+estimate_memory() {
+  local genome_size="${1:-0}"
+  awk -v genome="$genome_size" 'BEGIN {
+    if (genome &lt;= 2) {
+      mem = 32
+    } else if (genome &lt;= 8) {
+      mem = 64
+    } else if (genome &lt;= 16) {
+      mem = 96
+    } else {
+      mem = 128
+    }
+    printf "%dG", mem
+  }'
+}
+
+estimate_cpu() {
+  local samples="${1:-0}"
+  if [[ "$samples" =~ ^[0-9]+$ &amp;&amp; "$samples" -ge 48 ]]; then
+    echo 24
+  else
+    echo 16
+  fi
+}
+
+estimate_walltime() {
+  local samples="${1:-0}"
+  if [[ "$samples" =~ ^[0-9]+$ &amp;&amp; "$samples" -ge 48 ]]; then
+    echo "48.h"
+  else
+    echo "24.h"
+  fi
+}
+
+MEMORY="${MEMORY:-$(estimate_memory "${GENOME_SIZE_GB:-0}")}"
+CPU="${CPU:-$(estimate_cpu "${SAMPLE_COUNT:-0}")}"
+WALLTIME="${WALLTIME:-$(estimate_walltime "${SAMPLE_COUNT:-0}")}"
+
+mkdir -p configs logs
+
+yaml_quote() {
+  local value="${1:-}"
+  value="${value//\\/\\\\}"
+  value="${value//\"/\\\"}"
+  printf '"%s"' "$value"
+}
+
+cat &gt; "$CONFIG" &lt;&lt; YAML
+---
+project_name: $(yaml_quote "$PROJECT_NAME")
+project_description: $(yaml_quote "$PROJECT_DESCRIPTION")
+project_owner: $(yaml_quote "$PROJECT_OWNER")
+guide_version: $(yaml_quote "$GUIDE_VERSION")
+template_version: $(yaml_quote "$TEMPLATE_VERSION")
+created_date: $(yaml_quote "$CREATED_DATE")
+local_project_dir: $(yaml_quote "$LOCAL_PROJECT_DIR")
+hpc_user: $(yaml_quote "$HPC_USER")
+hpc_host: $(yaml_quote "$HPC_HOST")
+hpc_project_dir: $(yaml_quote "$HPC_PROJECT_DIR")
+fastq_dir: $(yaml_quote "$FASTQ_DIR")
+samplesheet: $(yaml_quote "$SAMPLESHEET")
+reference: $(yaml_quote "$REFERENCE")
+annotation: $(yaml_quote "$ANNOTATION")
+spikein_fasta: $(yaml_quote "$SPIKEIN_FASTA")
+spikein_genome: $(yaml_quote "$SPIKEIN_GENOME")
+blacklist: $(yaml_quote "$BLACKLIST")
+pipeline_version: $(yaml_quote "$PIPELINE_VERSION")
+species: $(yaml_quote "$SPECIES")
+genome_size_gb: ${GENOME_SIZE_GB:-unknown}
+sample_count: ${SAMPLE_COUNT:-unknown}
+peakcaller: $(yaml_quote "$PEAKCALLER")
+normalisation_mode: $(yaml_quote "$NORMALISATION_MODE")
+use_control: ${USE_CONTROL}
+dedup_target_reads: ${DEDUP_TARGET_READS}
+igg_scale_factor: $(yaml_quote "$IGG_SCALE_FACTOR")
+seacr_norm: $(yaml_quote "$SEACR_NORM")
+seacr_stringent: $(yaml_quote "$SEACR_STRINGENT")
+macs2_narrow_peak: ${MACS2_NARROW_PEAK}
+macs2_qvalue: $(yaml_quote "$MACS2_QVALUE")
+macs_gsize: $(yaml_quote "$MACS_GSIZE")
+skip_heatmaps: ${SKIP_HEATMAPS}
+dt_calc_all_matrix: ${DT_CALC_ALL_MATRIX}
+profile: $(yaml_quote "$PROFILE")
+memory: $(yaml_quote "$MEMORY")
+cpu: ${CPU}
+walltime: $(yaml_quote "$WALLTIME")
+workdir: $(yaml_quote "$WORKDIR")
+outdir: $(yaml_quote "$OUTDIR")
+cache_dir: $(yaml_quote "$CACHE_DIR")
+YAML
+
+echo "Wrote $CONFIG"
+
+# Human-readable project summary at the project root.
+nv() { if [[ -n "${1:-}" ]]; then printf '%s' "$1"; else printf '(not set)'; fi; }
+if [[ "$USE_CONTROL" == "true" ]]; then CTRL_LABEL="enabled (IgG control)"; else CTRL_LABEL="disabled"; fi
+
+cat &gt; PROJECT_INFO.md &lt;&lt; INFO
+# Project Information
+
+## Project
+
+Project Name:
+$(nv "$PROJECT_NAME")
+
+Project Description:
+$(nv "$PROJECT_DESCRIPTION")
+
+Project Owner:
+$(nv "$PROJECT_OWNER")
+
+Created Date:
+$CREATED_DATE
+
+## Version Information
+
+Guide Version:
+$GUIDE_VERSION
+
+Template Version:
+$TEMPLATE_VERSION
+
+Pipeline Version:
+nf-core/cutandrun $PIPELINE_VERSION
+
+## Workflow
+
+Aligner:
+Bowtie2 (fixed in nf-core/cutandrun)
+
+Peak caller:
+$PEAKCALLER
+
+Normalisation mode:
+$NORMALISATION_MODE
+
+IgG control:
+$CTRL_LABEL
+
+Target duplicate reads:
+$DEDUP_TARGET_READS
+
+SEACR settings:
+norm=$SEACR_NORM stringency=$SEACR_STRINGENT igg_scale_factor=$IGG_SCALE_FACTOR
+
+MACS2 settings:
+narrow_peak=$MACS2_NARROW_PEAK qvalue=$MACS2_QVALUE macs_gsize=$(nv "$MACS_GSIZE")
+
+deepTools heatmaps:
+skip_heatmaps=$SKIP_HEATMAPS dt_calc_all_matrix=$DT_CALC_ALL_MATRIX
+
+Profile:
+$PROFILE
+
+## Inputs
+
+Samples:
+${SAMPLE_COUNT:-unknown}
+
+Reference:
+$REFERENCE
+
+Annotation (GTF):
+$ANNOTATION
+
+Spike-in FASTA:
+$SPIKEIN_FASTA
+
+## Workflow Summary
+
+This project was configured using the CUT&amp;Run HPC Guide.
+
+The workflow is designed to reduce CUT&amp;Tag / CUT&amp;RUN setup anxiety by using a
+staged validation process:
+
+Smoke Test
+-&gt;
+One Sample Validation
+-&gt;
+Full Run
+
+nf-core/cutandrun steps:
+- QC and adapter trimming (FastQC + Trim Galore).
+- Bowtie2 alignment to the target genome and to the spike-in genome.
+- Duplicate marking, q-score filtering, and (optional) mitochondrial read removal.
+- Spike-in / CPM / RPKM / BPM normalisation and bigWig coverage track generation.
+- Peak calling with $PEAKCALLER (IgG control: $CTRL_LABEL) and consensus peaks.
+- Reporting: deepTools QC/heatmaps when generated, peak QC, IGV session, and MultiQC.
+INFO
+
+echo "Wrote PROJECT_INFO.md"
+echo "Peak caller: $PEAKCALLER  Normalisation: $NORMALISATION_MODE  Use control: $USE_CONTROL"
+echo "Estimated resources: memory=$MEMORY cpu=$CPU walltime=$WALLTIME"
+echo "HPC target: ${HPC_USER}@${HPC_HOST}:${HPC_PROJECT_DIR}"
+</code></pre>
+              </div>
+            </details>
+          </div>
+        </article>
+
+        <article class="step-detail" data-step-panel="4">
+          <div class="step-title-row">
+            <h2>Step 4 — Upload to Phoenix</h2>
+            <span class="context-pill local-pill">Local</span>
+            <span class="context-pill hpc-pill">Phoenix</span>
+          </div>
+          <p class="step-purpose">Log in to Phoenix, confirm the correct storage folder, then upload the prepared project.</p>
+          <div class="action-notes-grid">
+            <div class="action-block">
+              <p><strong>What You Do:</strong></p>
+              <ol>
+            <li>Open your local terminal, log in to your Phoenix account, create the Phoenix parent folder, and print its full path:
+              <pre data-command="hpc-ssh"></pre>
+              <pre data-command="hpc-create-working-folder"></pre>
+            </li>
+            <li>Open another local terminal and upload the initialized project folder, run:
+              <pre data-command="upload-rsync2"></pre>
+            </li>
+              </ol>
+            </div>
+            <div class="pipeline-side">
+            <details class="notes-block pipeline-does-block">
+              <summary>What Scripts Will Do</summary>
+              <p><code>upload_to_hpc.sh</code></p>
+              <ul>
+                <li>Read the confirmed Phoenix working folder from <code>configure.yaml</code></li>
+                <li>Upload the prepared project folder using resume-safe <code>rsync</code></li>
+                <li>Skip local caches, temporary files, old <code>work/</code> directories, and unnecessary outputs</li>
+                <li>Write an upload log (<code>logs/upload_to_hpc.log</code>) to review the transfer</li>
+              </ul>
+            </details>
+            </div>
+          </div>
+          <div class="script-source">
+            <details>
+              <summary>View <code>scripts/upload_to_hpc.sh</code> source</summary>
+              <div class="code-block">
+                <button class="copy-btn" type="button">Copy</button>
+                <pre><code>#!/usr/bin/env bash
+set -euo pipefail
+
+CONFIG="${CONFIG:-configs/configure.yaml}"
+LOG="logs/upload_to_hpc.log"
+mkdir -p logs
+
+get_config() {
+  [[ -f "$CONFIG" ]] || return 0
+  awk -F': *' -v key="$1" '$1 == key { v=$2; gsub(/^[\042\047]+|[\042\047]+$/, "", v); print v; exit }' "$CONFIG"
+}
+
+HPC_USER="${HPC_USER:-$(get_config hpc_user)}"
+HPC_HOST="${HPC_HOST:-$(get_config hpc_host)}"
+HPC_PROJECT_DIR="${HPC_PROJECT_DIR:-$(get_config hpc_project_dir)}"
+HPC_TARGET="${HPC_USER}@${HPC_HOST}:${HPC_PROJECT_DIR%/}/"
+
+if [[ -z "$HPC_USER" || "$HPC_USER" == "your_username" || "$HPC_USER" == "your_user" ||
+  -z "$HPC_HOST" || "$HPC_HOST" == "your.cluster.edu" || "$HPC_HOST" == "hpc.example.edu" ||
+  -z "$HPC_PROJECT_DIR" || "$HPC_PROJECT_DIR" == /path/on/hpc/* || "$HPC_PROJECT_DIR" == /hpc/path/to/project ]]; then
+  echo "ERROR: Phoenix upload target is not configured." &gt;&amp;2
+  echo "Set HPC_USER, HPC_HOST, and HPC_PROJECT_DIR, or run Step 3 configure with the correct values." &gt;&amp;2
+  exit 2
+fi
+
+ssh "${HPC_USER}@${HPC_HOST}" mkdir -p -- "${HPC_PROJECT_DIR%/}"
+
+rsync -avh --partial --progress \
+  --exclude '.git/' \
+  --exclude '.DS_Store' \
+  --exclude '._*' \
+  --exclude '.nextflow*' \
+  --exclude '.nf-core/' \
+  --exclude 'checks/' \
+  --exclude 'work/' \
+  --exclude 'results/' \
+  --exclude 'tmp/' \
+  ./ "$HPC_TARGET" 2&gt;&amp;1 | tee "$LOG"
+
+echo "Upload log: $LOG"
+</code></pre>
+              </div>
+            </details>
+          </div>
+        </article>
+
+        <article class="step-detail" data-step-panel="5">
+          <div class="step-title-row">
+            <h2>Step 5 — Preflight Validation</h2>
+            <span class="context-pill local-pill">Local</span>
+            <span class="context-pill hpc-pill">Phoenix</span>
+          </div>
+          <p class="step-purpose">Validate the Phoenix environment and the current project configuration before the full analysis.</p>
+          <div class="action-notes-grid">
+            <div class="action-block">
+              <p><strong>What You Do:</strong></p>
+              <ol>
+            <li>Open your local terminal and log in to Phoenix, run:
+              <pre data-command="hpc-ssh"></pre>
+            </li>
+            <li>Enter your project folder, run:
+              <pre data-command="hpc-cd"></pre>
+            </li>
+            <li>Run the smoke test (<a href="documents.html#smoke-test">optional</a>), run:
+              <pre data-command="step5-smoke"></pre>
+            </li>
+            <li>Run the One Sample Run, run:
+              <pre data-command="step5-one-sample"></pre>
+            </li>
+            <li>Continue to the full run only after preflight validation passes.</li>
+              </ol>
+            </div>
+            <div class="pipeline-side">
+            <details class="notes-block pipeline-does-block">
+              <summary>What Scripts Will Do</summary>
+              <p><code>smoke_run.sh</code></p>
+              <ul>
+                <li>First run preflight checks (modules, Apptainer cache, disk space, prebuilt indexes) and a Nextflow <code>-preview</code> dry run on your real inputs &mdash; fails fast if something is wrong</li>
+                <li>Then run a tiny built-in nf-core test dataset to check the Phoenix environment and warm the container cache</li>
+                <li>Write validation outputs under <code>checks/preflight_preview/</code> and <code>checks/smoke_test/</code>, separate from the final full-run <code>results/</code> folder</li>
+                <li>Check Nextflow, Apptainer/Singularity, container downloads, cache configuration, permissions, modules, work directory, and scratch directory</li>
+                <li>When automatic fixes are allowed, prepare cache and temporary directories, retry/resume after container image or cache problems, and report unresolved infrastructure issues</li>
+                <li>Write <code>reports/smoke_test_report.md</code></li>
+              </ul>
+              <p><code>one_sample_run.sh</code></p>
+              <ul>
+                <li>Run one real sample (largest by default, with <code>--use_control false</code>) to validate the current project configuration and estimate real resource requirements</li>
+                <li>Write one-sample validation pipeline output under <code>checks/one_sample_validation/</code>, not under the final full-run <code>results/</code></li>
+                <li>Workflow: Dry Run → Run one real sample</li>
+                <li>After the one-sample run passes, parse the Nextflow trace and recommend Bowtie2-only Step 6 overrides from observed Bowtie2 peak RSS, CPU use, and longest Bowtie2 task runtime</li>
+                <li>When automatic fixes are allowed, write a Bowtie2-only <code>configs/bowtie2_resource_recommendation.config</code>, record it in <code>configs/configure.yaml</code>, adjust safe infrastructure/resource settings for common failures, and resume when possible; storage/quota problems are reported but must be resolved manually</li>
+                <li>Write <code>reports/one_sample_validation_report.md</code></li>
+              </ul>
+            </details>
+            </div>
+          </div>
+            <details class="notes-block notes-bottom">
+              <summary>Notes</summary>
+              <ul>
+            <li><strong>bash vs sbatch:</strong> small checks and helpers run on the login node with <code>bash</code> (for example <code>bash scripts/input_validate.sh</code>). Anything that launches <code>nf-core/cutandrun</code> through Nextflow &mdash; <code>smoke_run.sh</code>, <code>one_sample_run.sh</code>, and <code>run.sh</code> &mdash; must be submitted to SLURM with <code>sbatch</code> so it runs on a compute node, never directly on the login node. Phoenix compute nodes have no internet, so pre-pull the pipeline once on a login node first: <code>nextflow pull nf-core/cutandrun -r 3.2.2</code>.</li>
+            <li><strong>☑ Allow limited safe fixes and resume during validation:</strong> The validation step can suggest Bowtie2-specific resource values from the one-sample trace. With <code>ALLOW_FIXES=true</code>, it can write those Bowtie2-only values to <code>configs/bowtie2_resource_recommendation.config</code>, create cache/temporary directories, adjust the work directory, raise memory or walltime after failures, and retry with resume. It does not automatically tune steps that already pass, and it does not fix storage quotas, container-registry access, or other cluster-level issues; those are reported for you to resolve. Biological settings are never changed automatically.</li>
+            <li>Review <code>reports/smoke_test_report.md</code>.</li>
+            <li>Use the largest sample by default when the goal is resource validation.</li>
+            <li>Review <code>reports/one_sample_validation_report.md</code> before launching the full run.</li>
+            <li><strong>Never auto-change:</strong> reference genome, annotation, spike-in genome, peak caller, normalisation mode, control design, metadata, group/replicate assignment, or experimental design.</li>
+              </ul>
+            </details>
+          <div class="script-source">
+            <details>
+              <summary>View <code>scripts/smoke_run.sh</code> source</summary>
+              <div class="code-block">
+                <button class="copy-btn" type="button">Copy</button>
+                <pre><code>#!/usr/bin/env bash
+#SBATCH --job-name=cutandrun_smoke
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1         # Nextflow driver only; pipeline steps run as their own SLURM jobs
+#SBATCH --mem=8GB                 # driver memory
+#SBATCH --time=08:00:00           # driver must outlast the smoke test
+#SBATCH -p batch                  # default Phoenix partition for the driver job
+#SBATCH --mail-type=NONE          # validation may retry/resume; keep inbox quiet
+# #SBATCH --account=&lt;account&gt;          # uncomment/set if Phoenix requires an account
+set -euo pipefail
+
+ALLOW_FIXES="${ALLOW_FIXES:-false}"
+CONFIG="${CONFIG:-configs/configure.yaml}"
+REPORT="reports/smoke_test_report.md"
+mkdir -p checks reports logs work
+
+get_config() {
+  [[ -f "$CONFIG" ]] || return 0
+  awk -F': *' -v key="$1" '$1 == key { v=$2; gsub(/^[\042\047]+|[\042\047]+$/, "", v); print v; exit }' "$CONFIG"
+}
+
+CACHE_DIR="$(get_config cache_dir)"
+
+# --- Phoenix HPC environment (adjust module versions if Phoenix changes them) ---
+# The smoke test downloads tiny test data, so it needs internet access.
+module purge 2&gt; /dev/null || true
+module load Nextflow/25.10.2 2&gt; /dev/null || true
+module load Apptainer/1.2.5-GCCcore-12.3.0 2&gt; /dev/null || true
+export NXF_OPTS='-Xms1g -Xmx4g'
+export NXF_APPTAINER_CACHEDIR="${NXF_APPTAINER_CACHEDIR:-${CACHE_DIR:-$PWD/apptainer_cache}}"
+export NXF_SINGULARITY_CACHEDIR="${NXF_SINGULARITY_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
+export APPTAINER_CACHEDIR="${APPTAINER_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
+mkdir -p "$NXF_APPTAINER_CACHEDIR" "$NXF_SINGULARITY_CACHEDIR" "$APPTAINER_CACHEDIR"
+
+# Use the configured profile (e.g. apptainer) with the built-in test data.
+PROFILE="${PROFILE:-$(get_config profile)}"
+PROFILE="${PROFILE:-apptainer}"
+PIPELINE_VERSION="${PIPELINE_VERSION:-$(get_config pipeline_version)}"
+PIPELINE_VERSION="${PIPELINE_VERSION:-3.2.2}"
+SAMPLESHEET="$(get_config samplesheet)"
+SAMPLESHEET="${SAMPLESHEET:-input/samplesheet.csv}"
+REFERENCE="$(get_config reference)"
+ANNOTATION="$(get_config annotation)"
+SPIKEIN_FASTA="$(get_config spikein_fasta)"
+BLACKLIST="$(get_config blacklist)"
+PEAKCALLER="$(get_config peakcaller)"
+PEAKCALLER="${PEAKCALLER:-seacr}"
+NORMALISATION_MODE="$(get_config normalisation_mode)"
+NORMALISATION_MODE="${NORMALISATION_MODE:-Spikein}"
+USE_CONTROL="$(get_config use_control)"
+USE_CONTROL="${USE_CONTROL:-true}"
+DEDUP_TARGET_READS="$(get_config dedup_target_reads)"
+DEDUP_TARGET_READS="${DEDUP_TARGET_READS:-true}"
+IGG_SCALE_FACTOR="$(get_config igg_scale_factor)"
+IGG_SCALE_FACTOR="${IGG_SCALE_FACTOR:-0.5}"
+SEACR_NORM="$(get_config seacr_norm)"
+SEACR_NORM="${SEACR_NORM:-non}"
+SEACR_STRINGENT="$(get_config seacr_stringent)"
+SEACR_STRINGENT="${SEACR_STRINGENT:-stringent}"
+MACS2_NARROW_PEAK="$(get_config macs2_narrow_peak)"
+MACS2_NARROW_PEAK="${MACS2_NARROW_PEAK:-true}"
+MACS2_QVALUE="$(get_config macs2_qvalue)"
+MACS2_QVALUE="${MACS2_QVALUE:-0.01}"
+MACS_GSIZE="$(get_config macs_gsize)"
+SKIP_HEATMAPS="$(get_config skip_heatmaps)"
+SKIP_HEATMAPS="${SKIP_HEATMAPS:-false}"
+DT_CALC_ALL_MATRIX="$(get_config dt_calc_all_matrix)"
+DT_CALC_ALL_MATRIX="${DT_CALC_ALL_MATRIX:-false}"
+WORKDIR="$(get_config workdir)"
+WORKDIR="${WORKDIR:-work}"
+OUTDIR="$(get_config outdir)"
+OUTDIR="${OUTDIR:-results}"
+NF_CONFIG="${NF_CONFIG:-nextflow.config}"
+
+if ! command -v nextflow &gt; /dev/null 2&gt;&amp;1; then
+  echo "ERROR: nextflow not found in PATH. Load/install Nextflow first (e.g. 'module load Nextflow')." &gt;&amp;2
+  exit 1
+fi
+echo "Using nf-core/cutandrun version: $PIPELINE_VERSION"
+
+{
+  echo "# Smoke Test Report"
+  echo
+  echo "Generated: $(date)"
+  echo
+  echo "## Purpose"
+  echo "Preflight checks + a tiny built-in test run that validates the nf-core / Nextflow / HPC"
+  echo "environment, warms the Apptainer container cache, and can auto-fix known issues."
+  echo
+  echo "## Profile"
+  echo "test,${PROFILE}"
+  echo
+  echo "## Automatic fixes allowed"
+  echo "${ALLOW_FIXES}"
+} &gt; "$REPORT"
+
+# ---------------------------------------------------------------------------
+# Preflight (runs first): environment, cache, disk, inputs, and a Nextflow
+# -preview dry run on YOUR real inputs. Quick, submits no heavy jobs, and
+# fails fast before the tiny test run below warms the container cache.
+# ---------------------------------------------------------------------------
+{
+  echo
+  echo "## Preflight"
+  echo '```'
+  echo "# modules"
+  module list 2&gt;&amp;1 || true
+  echo "NXF_APPTAINER_CACHEDIR=$NXF_APPTAINER_CACHEDIR"
+  du -sh "$NXF_APPTAINER_CACHEDIR" 2&gt; /dev/null || true
+  echo "# disk"
+  df -h . 2&gt; /dev/null || true
+  du -sh "$WORKDIR" "$OUTDIR" input/reference input/annotation input/spikein input/fastq 2&gt; /dev/null || true
+  du -sh references/prebuilt_indexes/* 2&gt; /dev/null || true
+  echo '```'
+} &gt;&gt; "$REPORT"
+
+if [[ -f "$SAMPLESHEET" &amp;&amp; -n "$REFERENCE" &amp;&amp; -n "$ANNOTATION" ]]; then
+  echo "Preflight: running a Nextflow -preview dry run on your inputs..."
+  preview_cmd=(nextflow run nf-core/cutandrun
+    -r "$PIPELINE_VERSION"
+    -profile "$PROFILE"
+    -preview
+    --input "$SAMPLESHEET"
+    --outdir "checks/preflight_preview"
+    --fasta "$REFERENCE"
+    --gtf "$ANNOTATION"
+    --peakcaller "$PEAKCALLER"
+    --normalisation_mode "$NORMALISATION_MODE"
+    --igenomes_ignore)
+  if [[ -f "$NF_CONFIG" ]]; then
+    preview_cmd+=(-c "$NF_CONFIG")
+  fi
+  if [[ -n "$SPIKEIN_FASTA" &amp;&amp; -f "$SPIKEIN_FASTA" ]]; then
+    preview_cmd+=(--spikein_fasta "$SPIKEIN_FASTA")
+  fi
+  if [[ -n "$BLACKLIST" &amp;&amp; -f "$BLACKLIST" ]]; then
+    preview_cmd+=(--blacklist "$BLACKLIST")
+  fi
+  if [[ "$USE_CONTROL" != "true" ]]; then
+    preview_cmd+=(--use_control false)
+  fi
+  if [[ "$DEDUP_TARGET_READS" == "true" ]]; then
+    preview_cmd+=(--dedup_target_reads)
+  fi
+  preview_cmd+=(--igg_scale_factor "$IGG_SCALE_FACTOR")
+  preview_cmd+=(--seacr_norm "$SEACR_NORM")
+  preview_cmd+=(--seacr_stringent "$SEACR_STRINGENT")
+  if [[ "$PEAKCALLER" == *macs2* &amp;&amp; -n "$MACS_GSIZE" ]]; then
+    preview_cmd+=(--macs_gsize "$MACS_GSIZE")
+  fi
+  if [[ "$PEAKCALLER" == *macs2* ]]; then
+    preview_cmd+=(--macs2_narrow_peak "$MACS2_NARROW_PEAK")
+    preview_cmd+=(--macs2_qvalue "$MACS2_QVALUE")
+  fi
+  preview_cmd+=(--skip_heatmaps "$SKIP_HEATMAPS")
+  preview_cmd+=(--dt_calc_all_matrix "$DT_CALC_ALL_MATRIX")
+  if "${preview_cmd[@]}" 2&gt;&amp;1 | tee logs/preflight_preview.log; then
+    echo "Preflight -preview: OK (workflow builds, inputs validate)" &gt;&gt; "$REPORT"
+  else
+    echo "Preflight -preview: FAILED — review logs/preflight_preview.log" | tee -a "$REPORT"
+    exit 1
+  fi
+else
+  echo "Preflight -preview: skipped (samplesheet/reference not set in $CONFIG)" &gt;&gt; "$REPORT"
+fi
+
+if [[ "$ALLOW_FIXES" == "true" ]]; then
+  export NXF_SINGULARITY_CACHEDIR="${NXF_SINGULARITY_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
+  export APPTAINER_CACHEDIR="${APPTAINER_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
+  export TMPDIR="${TMPDIR:-$PWD/work/tmp}"
+  mkdir -p "$NXF_APPTAINER_CACHEDIR" "$NXF_SINGULARITY_CACHEDIR" "$APPTAINER_CACHEDIR" "$TMPDIR"
+fi
+
+run_smoke_test() {
+  local smoke_cmd=(nextflow run nf-core/cutandrun
+    -r "${PIPELINE_VERSION}"
+    -profile "test,${PROFILE}"
+    --outdir "checks/smoke_test"
+    -work-dir "work/smoke_test")
+  if [[ -f "$NF_CONFIG" ]]; then
+    smoke_cmd+=(-c "$NF_CONFIG")
+  fi
+  "${smoke_cmd[@]}" -resume 2&gt;&amp;1 | tee logs/smoke_run.log
+}
+
+if ! run_smoke_test; then
+  if [[ "$ALLOW_FIXES" == "true" ]]; then
+    {
+      echo
+      echo "Initial smoke test failed."
+      echo "Applied safe infrastructure fixes: cache directories, Apptainer cache, TMPDIR, and resume retry."
+    } &gt;&gt; "$REPORT"
+    export NXF_SINGULARITY_CACHEDIR="${NXF_SINGULARITY_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
+    export APPTAINER_CACHEDIR="${APPTAINER_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
+    export TMPDIR="${TMPDIR:-$PWD/work/tmp}"
+    mkdir -p "$NXF_APPTAINER_CACHEDIR" "$NXF_SINGULARITY_CACHEDIR" "$APPTAINER_CACHEDIR" "$TMPDIR" checks work logs reports
+    run_smoke_test || {
+      echo "Smoke test failed after safe fixes. Review logs/smoke_run.log" | tee -a "$REPORT"
+      exit 1
+    }
+  else
+    echo "Smoke test failed. Review logs/smoke_run.log" | tee -a "$REPORT"
+    exit 1
+  fi
+fi
+
+echo "Smoke test passed." &gt;&gt; "$REPORT"
+</code></pre>
+              </div>
+            </details>
+          </div>
+          <div class="script-source">
+            <details>
+              <summary>View <code>scripts/one_sample_run.sh</code> source</summary>
+              <div class="code-block">
+                <button class="copy-btn" type="button">Copy</button>
+                <pre><code>#!/usr/bin/env bash
+#SBATCH --job-name=cutandrun_one_sample
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1         # Nextflow driver only; pipeline steps run as their own SLURM jobs
+#SBATCH --mem=8GB                 # driver memory
+#SBATCH --time=24:00:00           # driver must outlast the one-sample run
+#SBATCH -p batch                  # default Phoenix partition for the driver job
+#SBATCH --mail-type=NONE          # validation may retry/resume; keep inbox quiet
+# #SBATCH --account=&lt;account&gt;          # uncomment/set if Phoenix requires an account
+set -euo pipefail
+
+ALLOW_FIXES="${ALLOW_FIXES:-false}"
+SAMPLE_MODE="${SAMPLE_MODE:-largest}"
+SAMPLE_ID="${SAMPLE_ID:-}"
+CONFIG="${CONFIG:-configs/configure.yaml}"
+REPORT="reports/one_sample_validation_report.md"
+RUN_ID="${SLURM_JOB_ID:-manual_$(date +%Y%m%d_%H%M%S)}"
+TRACE="logs/one_sample_trace_${RUN_ID}.txt"
+mkdir -p checks reports logs work
+
+get_config() {
+  [[ -f "$CONFIG" ]] || return 0
+  awk -F': *' -v key="$1" '$1 == key { v=$2; gsub(/^[\042\047]+|[\042\047]+$/, "", v); print v; exit }' "$CONFIG"
+}
+
+CACHE_DIR="$(get_config cache_dir)"
+
+# --- Phoenix HPC environment (adjust module versions if Phoenix changes them) ---
+# Compute nodes have no internet. Pre-pull the pipeline ONCE on a login node:
+#   nextflow pull nf-core/cutandrun -r &lt;version&gt;
+module purge 2&gt; /dev/null || true
+module load Nextflow/25.10.2 2&gt; /dev/null || true
+module load Apptainer/1.2.5-GCCcore-12.3.0 2&gt; /dev/null || true
+export NXF_OPTS='-Xms1g -Xmx4g'
+export NXF_OFFLINE='true'
+export NXF_APPTAINER_CACHEDIR="${NXF_APPTAINER_CACHEDIR:-${CACHE_DIR:-$PWD/apptainer_cache}}"
+export NXF_SINGULARITY_CACHEDIR="${NXF_SINGULARITY_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
+export APPTAINER_CACHEDIR="${APPTAINER_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
+mkdir -p "$NXF_APPTAINER_CACHEDIR" "$NXF_SINGULARITY_CACHEDIR" "$APPTAINER_CACHEDIR"
+
+{
+  echo "# One Sample Validation Report"
+  echo
+  echo "Generated: $(date)"
+  echo
+  echo "Sample mode: ${SAMPLE_MODE}"
+  echo "Automatic fixes allowed: ${ALLOW_FIXES}"
+} &gt; "$REPORT"
+
+SAMPLESHEET="$(get_config samplesheet)"
+REFERENCE="$(get_config reference)"
+ANNOTATION="$(get_config annotation)"
+SPIKEIN_FASTA="$(get_config spikein_fasta)"
+BLACKLIST="$(get_config blacklist)"
+PEAKCALLER="$(get_config peakcaller)"
+PEAKCALLER="${PEAKCALLER:-seacr}"
+NORMALISATION_MODE="$(get_config normalisation_mode)"
+NORMALISATION_MODE="${NORMALISATION_MODE:-Spikein}"
+DEDUP_TARGET_READS="$(get_config dedup_target_reads)"
+DEDUP_TARGET_READS="${DEDUP_TARGET_READS:-true}"
+IGG_SCALE_FACTOR="$(get_config igg_scale_factor)"
+IGG_SCALE_FACTOR="${IGG_SCALE_FACTOR:-0.5}"
+SEACR_NORM="$(get_config seacr_norm)"
+SEACR_NORM="${SEACR_NORM:-non}"
+SEACR_STRINGENT="$(get_config seacr_stringent)"
+SEACR_STRINGENT="${SEACR_STRINGENT:-stringent}"
+MACS2_NARROW_PEAK="$(get_config macs2_narrow_peak)"
+MACS2_NARROW_PEAK="${MACS2_NARROW_PEAK:-true}"
+MACS2_QVALUE="$(get_config macs2_qvalue)"
+MACS2_QVALUE="${MACS2_QVALUE:-0.01}"
+MACS_GSIZE="$(get_config macs_gsize)"
+SKIP_HEATMAPS="$(get_config skip_heatmaps)"
+SKIP_HEATMAPS="${SKIP_HEATMAPS:-false}"
+DT_CALC_ALL_MATRIX="$(get_config dt_calc_all_matrix)"
+DT_CALC_ALL_MATRIX="${DT_CALC_ALL_MATRIX:-false}"
+PIPELINE_VERSION="$(get_config pipeline_version)"
+PIPELINE_VERSION="${PIPELINE_VERSION:-3.2.2}"
+PROFILE="$(get_config profile)"
+PROFILE="${PROFILE:-apptainer}"
+OUTDIR="$(get_config outdir)"
+WORKDIR="$(get_config workdir)"
+MEMORY="$(get_config memory)"
+CPU="$(get_config cpu)"
+WALLTIME="$(get_config walltime)"
+NF_CONFIG="${NF_CONFIG:-nextflow.config}"
+
+# Build a one-row samplesheet from a single target sample. The one-sample run
+# validates infrastructure and resources, so it runs with --use_control false
+# (no IgG pairing required); the full run uses your configured control setting.
+ONE_SAMPLE_SHEET="input/one_sample.samplesheet.csv"
+head -n 1 "$SAMPLESHEET" &gt; "$ONE_SAMPLE_SHEET"
+
+file_size() {
+  local file="$1"
+  if stat -c '%s' "$file" &gt; /dev/null 2&gt;&amp;1; then
+    stat -c '%s' "$file"
+  elif stat -f '%z' "$file" &gt; /dev/null 2&gt;&amp;1; then
+    stat -f '%z' "$file"
+  else
+    echo 0
+  fi
+}
+
+select_sample_line() {
+  case "$SAMPLE_MODE" in
+    user)
+      if [[ -z "$SAMPLE_ID" ]]; then
+        echo "SAMPLE_MODE=user requires SAMPLE_ID (matched against the group column)." &gt;&amp;2
+        return 1
+      fi
+      awk -F, -v sample="$SAMPLE_ID" 'NR&gt;1 &amp;&amp; $1 == sample {print; found=1; exit} END {if (!found) exit 1}' "$SAMPLESHEET"
+      ;;
+    first)
+      tail -n +2 "$SAMPLESHEET" | head -n 1
+      ;;
+    smallest | largest)
+      local sort_flag="-nr"
+      [[ "$SAMPLE_MODE" == "smallest" ]] &amp;&amp; sort_flag="-n"
+      tail -n +2 "$SAMPLESHEET" | while IFS=, read -r group replicate fastq_1 fastq_2 control rest; do
+        [[ -z "$group" ]] &amp;&amp; continue
+        size=$(($(file_size "$fastq_1") + $(file_size "$fastq_2")))
+        printf "%020d,%s,%s,%s,%s,%s\n" "$size" "$group" "$replicate" "$fastq_1" "$fastq_2" "$control"
+      done | sort "$sort_flag" | head -n 1 | cut -d, -f2-
+      ;;
+    *)
+      echo "Unknown SAMPLE_MODE: $SAMPLE_MODE. Use largest, smallest, first, or user." &gt;&amp;2
+      return 1
+      ;;
+  esac
+}
+
+selected_line="$(select_sample_line)"
+if [[ -z "$selected_line" ]]; then
+  echo "No sample selected. Check $SAMPLESHEET and SAMPLE_MODE." | tee -a "$REPORT"
+  exit 1
+fi
+# Drop any control reference so the single row validates without its IgG pair.
+selected_line="$(awk -F, 'BEGIN{OFS=","} {$5=""; print}' &lt;&lt;&lt; "$selected_line")"
+echo "$selected_line" &gt;&gt; "$ONE_SAMPLE_SHEET"
+echo "Selected sample (group): $(printf '%s\n' "$selected_line" | cut -d, -f1)" &gt;&gt; "$REPORT"
+
+# nf-core/cutandrun keeps --max_* params, but process.resourceLimits is the
+# robust per-step cap (Nextflow 24.04+).
+add_resource_limits() {
+  local res=() mem_gb conf="configs/resource_limits.config"
+  mem_gb="$(printf '%s' "$MEMORY" | grep -oE '^[0-9]+(\.[0-9]+)?' || true)"
+  [[ -n "$CPU" &amp;&amp; "$CPU" != "auto" &amp;&amp; "$CPU" != "unknown" ]] &amp;&amp; res+=("cpus: ${CPU}")
+  [[ -n "$mem_gb" ]] &amp;&amp; res+=("memory: ${mem_gb}.GB")
+  [[ -n "$WALLTIME" &amp;&amp; "$WALLTIME" != "auto" &amp;&amp; "$WALLTIME" != "unknown" ]] &amp;&amp; res+=("time: ${WALLTIME}")
+  if [[ ${#res[@]} -gt 0 ]]; then
+    mkdir -p configs
+    printf 'process {\n  resourceLimits = [ %s ]\n}\n' "$(
+      IFS=,
+      echo "${res[*]}"
+    )" &gt; "$conf"
+    cmd+=(-c "$conf")
+  fi
+}
+
+set_config_value() {
+  local key="$1"
+  local value="$2"
+  awk -v key="$key" -v value="$value" '
+    BEGIN {done=0}
+    $1 == key ":" {$0 = key ": " value; done=1}
+    {print}
+    END {if (!done) print key ": " value}
+  ' "$CONFIG" &gt; "${CONFIG}.tmp"
+  mv "${CONFIG}.tmp" "$CONFIG"
+}
+
+bump_memory() {
+  local number="${MEMORY%G}"
+  if [[ "$number" =~ ^[0-9]+$ ]]; then
+    number=$((number * 2))
+  else
+    number=128
+  fi
+  MEMORY="${number}G"
+  set_config_value memory "\"$MEMORY\""
+  echo "Safe fix: increased max memory to $MEMORY." &gt;&gt; "$REPORT"
+}
+
+bump_walltime() {
+  WALLTIME="48.h"
+  set_config_value walltime "\"$WALLTIME\""
+  echo "Safe fix: increased max walltime to $WALLTIME." &gt;&gt; "$REPORT"
+}
+
+move_workdir_to_retry_area() {
+  WORKDIR="${WORKDIR%/}_retry"
+  mkdir -p "$WORKDIR"
+  set_config_value workdir "\"$WORKDIR\""
+  echo "Safe fix: moved validation work directory to $WORKDIR." &gt;&gt; "$REPORT"
+}
+
+round_up_to_multiple() {
+  local value="$1"
+  local multiple="$2"
+  echo $((((value + multiple - 1) / multiple) * multiple))
+}
+
+recommend_resources_from_trace() {
+  [[ -f "$TRACE" ]] || return 0
+
+  local recommendation
+  recommendation="$(awk -F'\t' '
+    function mem_gb(value, n, unit) {
+      n = value
+      sub(/ .*/, "", n)
+      unit = value
+      sub(/^[0-9.]+ /, "", unit)
+      if (unit == "TB") return n * 1024
+      if (unit == "GB") return n
+      if (unit == "MB") return n / 1024
+      if (unit == "KB") return n / 1024 / 1024
+      return n
+    }
+    function hours(value, total, i, part, n, unit) {
+      total = 0
+      gsub(/,/, "", value)
+      split(value, part, " ")
+      for (i in part) {
+        n = part[i]
+        unit = n
+        sub(/^[0-9.]+/, "", unit)
+        sub(/[a-zA-Z]+$/, "", n)
+        if (unit == "d") total += n * 24
+        else if (unit == "h") total += n
+        else if (unit == "m") total += n / 60
+        else if (unit == "s") total += n / 3600
+      }
+      return total
+    }
+    NR == 1 {
+      for (i = 1; i &lt;= NF; i++) col[$i] = i
+      next
+    }
+    ($(col["status"]) == "COMPLETED" || $(col["status"]) == "CACHED") &amp;&amp; $(col["name"]) ~ /BOWTIE2_BUILD|BOWTIE2_ALIGN/ {
+      rss = mem_gb($(col["peak_rss"]))
+      if (rss &gt; max_rss) {
+        max_rss = rss
+        max_rss_task = $(col["name"])
+      }
+      cpu = $(col["%cpu"])
+      gsub(/%/, "", cpu)
+      if (cpu &gt; max_cpu) max_cpu = cpu
+      t = hours($(col["realtime"]))
+      if (t == 0) t = hours($(col["duration"]))
+      if (t &gt; max_hours) {
+        max_hours = t
+        max_time_task = $(col["name"])
+      }
+    }
+    END {
+      if (max_rss &gt; 0 || max_cpu &gt; 0 || max_hours &gt; 0) {
+        printf "%.2f\t%.0f\t%.2f\t%s\t%s\n", max_rss, max_cpu, max_hours, max_rss_task, max_time_task
+      }
+    }
+  ' "$TRACE")"
+
+  [[ -n "$recommendation" ]] || return 0
+
+  local peak_rss_gb peak_cpu_pct max_hours peak_rss_task max_time_task
+  IFS=$'\t' read -r peak_rss_gb peak_cpu_pct max_hours peak_rss_task max_time_task &lt;&lt;&lt; "$recommendation"
+
+  local min_mem=32 min_cpu=4 min_walltime=12
+  local rec_memory rec_memory_gb rec_cpu rec_walltime bowtie2_max_forks
+  rec_memory="$(awk -v peak="$peak_rss_gb" -v min="$min_mem" 'BEGIN {
+    rec = int((peak * 1.35) + 4 + 0.999)
+    if (rec &lt; min) rec = min
+    printf "%d", rec
+  }')"
+  rec_memory_gb="$(round_up_to_multiple "$rec_memory" 8)"
+  rec_memory="${rec_memory_gb}G"
+
+  rec_cpu="$(awk -v peak="$peak_cpu_pct" -v min="$min_cpu" 'BEGIN {
+    rec = int((peak / 100 * 1.25) + 0.999)
+    if (rec &lt; min) rec = min
+    printf "%d", rec
+  }')"
+
+  rec_walltime="$(awk -v peak="$max_hours" -v min="$min_walltime" 'BEGIN {
+    rec = int((peak * 2) + 0.999)
+    if (rec &lt; min) rec = min
+    printf "%d.h", rec
+  }')"
+  bowtie2_max_forks=$((200 / rec_memory_gb))
+  [[ "$bowtie2_max_forks" -lt 1 ]] &amp;&amp; bowtie2_max_forks=1
+  [[ "$bowtie2_max_forks" -gt 4 ]] &amp;&amp; bowtie2_max_forks=4
+
+  {
+    echo
+    echo "## Bowtie2 resource recommendation from one-sample trace"
+    echo
+    echo "Trace file: \`$TRACE\`"
+    echo
+    echo "- Bowtie2 peak RSS: ${peak_rss_gb} GB"
+    echo "- Bowtie2 peak CPU: ${peak_cpu_pct}%"
+    echo "- Bowtie2 longest task realtime: ${max_hours} h"
+    echo "- Bowtie2 memory-driving task: ${peak_rss_task:-unknown}"
+    echo "- Bowtie2 time-driving task: ${max_time_task:-unknown}"
+    echo
+    echo "Recommended Bowtie2 override for Step 6:"
+    echo
+    echo "- Bowtie2 memory: \`$rec_memory\`"
+    echo "- Bowtie2 cpu: \`$rec_cpu\`"
+    echo "- Bowtie2 walltime: \`$rec_walltime\`"
+    echo "- Bowtie2 maxForks: \`$bowtie2_max_forks\`"
+    echo
+    echo "Only Bowtie2-specific settings are recommended. Other nf-core/cutandrun process resources are left unchanged unless they fail or are manually tuned. Bowtie2 alignment maxForks is calculated from a 200 GB total Bowtie2 memory budget and capped at 4."
+  } &gt;&gt; "$REPORT"
+
+  if [[ "$ALLOW_FIXES" == "true" ]]; then
+    local bt2_conf="configs/bowtie2_resource_recommendation.config"
+    cat &gt; "$bt2_conf" &lt;&lt; CONF
+process {
+  withName: '.*:BOWTIE2_BUILD' {
+    cpus = ${rec_cpu}
+    memory = '${rec_memory_gb} GB'
+    time = '${rec_walltime}'
+    errorStrategy = 'retry'
+    maxRetries = 2
+  }
+
+  withName: '.*:BOWTIE2_ALIGN' {
+    cpus = ${rec_cpu}
+    memory = '${rec_memory_gb} GB'
+    time = '${rec_walltime}'
+    maxForks = ${bowtie2_max_forks}
+    errorStrategy = 'retry'
+    maxRetries = 2
+  }
+}
+CONF
+    set_config_value bowtie2_resource_config "\"$bt2_conf\""
+    echo "Applied Bowtie2-specific resource recommendation to $bt2_conf and recorded it in $CONFIG because ALLOW_FIXES=true." &gt;&gt; "$REPORT"
+  else
+    echo "Recommendation not applied. Re-run with ALLOW_FIXES=true to write configs/bowtie2_resource_recommendation.config and use it in Step 6 automatically." &gt;&gt; "$REPORT"
+  fi
+}
+
+prepare_runtime_dirs() {
+  export NXF_SINGULARITY_CACHEDIR="${NXF_SINGULARITY_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
+  export APPTAINER_CACHEDIR="${APPTAINER_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
+  export TMPDIR="${TMPDIR:-$PWD/work/tmp}"
+  mkdir -p "$NXF_APPTAINER_CACHEDIR" "$NXF_SINGULARITY_CACHEDIR" "$APPTAINER_CACHEDIR" "$TMPDIR" "$WORKDIR" checks logs reports
+  echo "Safe fix: prepared cache, temporary, and work directories." &gt;&gt; "$REPORT"
+}
+
+run_one_sample() {
+  local run_workdir="${WORKDIR%/}/one_sample_validation"
+  cmd=(nextflow run nf-core/cutandrun
+    -r "$PIPELINE_VERSION"
+    -offline
+    --igenomes_ignore
+    -profile "$PROFILE"
+    --input "$ONE_SAMPLE_SHEET"
+    --outdir "checks/one_sample_validation"
+    --fasta "$REFERENCE"
+    --gtf "$ANNOTATION"
+    --peakcaller "$PEAKCALLER"
+    --normalisation_mode "$NORMALISATION_MODE"
+    --use_control false
+    -work-dir "$run_workdir")
+
+  if [[ -f "$NF_CONFIG" ]]; then
+    cmd+=(-c "$NF_CONFIG")
+  fi
+  if [[ -n "$SPIKEIN_FASTA" &amp;&amp; -f "$SPIKEIN_FASTA" ]]; then
+    cmd+=(--spikein_fasta "$SPIKEIN_FASTA")
+  fi
+  if [[ -n "$BLACKLIST" &amp;&amp; -f "$BLACKLIST" ]]; then
+    cmd+=(--blacklist "$BLACKLIST")
+  fi
+  if [[ "$DEDUP_TARGET_READS" == "true" ]]; then
+    cmd+=(--dedup_target_reads)
+  fi
+  cmd+=(--igg_scale_factor "$IGG_SCALE_FACTOR")
+  cmd+=(--seacr_norm "$SEACR_NORM")
+  cmd+=(--seacr_stringent "$SEACR_STRINGENT")
+  if [[ "$PEAKCALLER" == *macs2* &amp;&amp; -n "$MACS_GSIZE" ]]; then
+    cmd+=(--macs_gsize "$MACS_GSIZE")
+  fi
+  if [[ "$PEAKCALLER" == *macs2* ]]; then
+    cmd+=(--macs2_narrow_peak "$MACS2_NARROW_PEAK")
+    cmd+=(--macs2_qvalue "$MACS2_QVALUE")
+  fi
+  cmd+=(--skip_heatmaps "$SKIP_HEATMAPS")
+  cmd+=(--dt_calc_all_matrix "$DT_CALC_ALL_MATRIX")
+  add_resource_limits
+  rm -f "$TRACE"
+  "${cmd[@]}" -resume -with-trace "$TRACE" 2&gt;&amp;1 | tee logs/one_sample_run.log
+}
+
+if ! command -v nextflow &gt; /dev/null 2&gt;&amp;1; then
+  echo "ERROR: nextflow not found in PATH. Load/install Nextflow first (e.g. 'module load Nextflow')." | tee -a "$REPORT" &gt;&amp;2
+  exit 1
+fi
+echo "Using nf-core/cutandrun version: $PIPELINE_VERSION"
+
+if ! run_one_sample; then
+  if [[ "$ALLOW_FIXES" == "true" ]]; then
+    echo "Initial one sample run failed. Applying safe infrastructure/resource fixes and resuming." &gt;&gt; "$REPORT"
+    prepare_runtime_dirs
+    if grep -Eiq 'out.of.memory|oom|oom-kill|slurmstepd|killed|cannot allocate|memory|exit status 137|exit status 143' logs/one_sample_run.log; then
+      bump_memory
+    fi
+    if grep -Eiq 'time limit|walltime|wall time|exceeded.*time|DUE TO TIME LIMIT|exit status 140' logs/one_sample_run.log; then
+      bump_walltime
+    fi
+    if grep -Eiq 'no space left|quota|disk quota exceeded|disk|scratch|tmpdir|permission denied|read-only' logs/one_sample_run.log; then
+      move_workdir_to_retry_area
+    fi
+    run_one_sample || {
+      echo "One sample validation failed after safe fixes. Review logs/one_sample_run.log" | tee -a "$REPORT"
+      exit 1
+    }
+  else
+    echo "One sample validation failed. Review logs/one_sample_run.log" | tee -a "$REPORT"
+    exit 1
+  fi
+fi
+
+echo "One sample validation passed." &gt;&gt; "$REPORT"
+recommend_resources_from_trace
+</code></pre>
+              </div>
+            </details>
+          </div>
+        </article>
+
+        <article class="step-detail" data-step-panel="6">
+          <div class="step-title-row">
+            <h2>Step 6 — Run &amp; Monitor</h2>
+            <span class="context-pill local-pill">Local</span>
+            <span class="context-pill hpc-pill">Phoenix</span>
+          </div>
+          <p class="step-purpose">Launch the full <code>nf-core/cutandrun</code> workflow after validation passes and keep the run understandable while it is executing.</p>
+          <div class="action-notes-grid">
+            <div class="action-block">
+              <p><strong>What You Do:</strong></p>
+              <ol>
+            <li>Open your local terminal and log in to Phoenix, run:
+              <pre data-command="hpc-ssh"></pre>
+            </li>
+            <li>Enter your project folder, run:
+              <pre data-command="hpc-cd"></pre>
+            </li>
+            <li>Launch the full run, run:
+              <pre data-command="step6-run"></pre>
+            </li>
+            <li>Check progress, run:
+              <pre data-command="step6-monitor"></pre>
+            </li>
+            <li>If a safe fix was applied after a failure, resume the run instead of starting from scratch, run:
+              <pre data-command="step6-resume"></pre>
+            </li>
+              </ol>
+              <p class="step-tip"><strong>Tips:</strong> if the run keeps failing with out-of-memory or storage/quota errors that resource increases cannot fix, your Phoenix allocation may be too small &mdash; contact the University to request a larger HPC quota.</p>
+            </div>
+            <div class="pipeline-side">
+            <details class="notes-block pipeline-does-block">
+              <summary>What Scripts Will Do</summary>
+              <p><code>run.sh</code></p>
+              <ul>
+                <li>Launch the full nf-core/cutandrun workflow with the saved configuration</li>
+                <li>Read <code>configure.yaml</code></li>
+                <li>Support Nextflow resume when appropriate</li>
+              </ul>
+              <p><code>monitor_run.sh</code></p>
+              <ul>
+                <li>Show current stage, job status, failed tasks, disk usage, and recent logs</li>
+                <li>Surface <code>nextflow log</code> run history and the most recent failed task's <code>.command.err</code></li>
+                <li>Point you to a task's <code>.command.err</code> / <code>.command.log</code> / <code>.command.out</code> for debugging</li>
+                <li>Provide suggested actions for known infrastructure or resource issues</li>
+              </ul>
+            </details>
+            </div>
+          </div>
+          <details class="notes-block slurm-config-block">
+              <summary>SLURM job limits (<code>nextflow.config</code>)</summary>
+              <p>Nextflow submits each pipeline step to SLURM as its own job. To avoid overloading the HPC scheduler or flooding your inbox during validation retries, the project's <code>nextflow.config</code> sets conservative, beginner-friendly limits:</p>
+              <ul>
+                <li><code>process.executor = 'slurm'</code> &mdash; send pipeline steps to SLURM instead of running them on the driver node.</li>
+                <li><code>process.maxForks</code> &mdash; how many instances of one step can run at the same time.</li>
+                <li><code>executor.queueSize</code> &mdash; how many jobs Nextflow keeps queued/running in SLURM at once.</li>
+                <li><code>executor.submitRateLimit</code> &mdash; how fast jobs are submitted.</li>
+                <li><code>process.clusterOptions = '--mail-type=NONE'</code> &mdash; keep per-task SLURM start/end emails off during Nextflow resume and retries.</li>
+              </ul>
+              <pre>// SLURM executor settings for nf-core/cutandrun on the University of Adelaide Phoenix HPC.
+//
+// Nextflow runs as a lightweight DRIVER job (submitted with sbatch) and submits
+// each pipeline step to SLURM as its own job. Settings below are safe starting
+// points for a CUT&amp;Tag / CUT&amp;RUN run. Tune queues/memory to your genome size
+// and allocation.
+
+executor {
+    name            = 'slurm'
+    queueSize       = 20          // max jobs Nextflow keeps queued/running at once
+    submitRateLimit = '10/1min'   // throttle how fast jobs are submitted to SLURM
+    // Shared filesystem + Slurm accounting latency can delay task-exit detection:
+    exitReadTimeout = '60 min'
+    pollInterval    = '30 sec'
+}
+
+process {
+    executor = 'slurm'
+    queue    = 'batch'            // default Phoenix partition
+    clusterOptions = '--mail-type=NONE'       // silence per-task SLURM email from Nextflow retries/resume
+    // If your project needs an account, append it here:
+    // clusterOptions = '--mail-type=NONE --account=ACCOUNT'
+
+    // Standard nf-core resource labels (safe starting points for typical genomes).
+    withLabel:process_low    { cpus = 2; memory = '8 GB';  time = '4h'  }
+    withLabel:process_medium { cpus = 4; memory = '16 GB'; time = '8h'  }
+    withLabel:process_high   { cpus = 8; memory = '64 GB'; time = '24h' }
+
+    // ---- Large-genome overrides (example values for a big plant genome) ----
+    // CUT&amp;Tag aligns with Bowtie2. Bowtie2 is lighter than STAR, but building the
+    // index for a large genome (e.g. barley ~4.5 GB) and aligning still need more
+    // RAM/time than the 'batch' partition gives. Uncomment and tune for your genome;
+    // 'highmem' / 'icelake' are high-memory Phoenix partitions.
+    // withName: '.*:BOWTIE2_BUILD'        { cpus = 8; memory = '120 GB'; time = '24h'; queue = 'highmem' }
+    // withName: '.*:BOWTIE2_ALIGN'        { cpus = 8; memory = '64 GB';  time = '12h'; queue = 'icelake'; maxForks = 2; errorStrategy = 'retry'; maxRetries = 2 }
+    // withName: '.*:DEEPTOOLS_.*'         { cpus = 4; memory = '32 GB';  time = '8h' }
+
+    // Phoenix gotcha: ensure SLURM child jobs can find the apptainer binary on PATH.
+    // If steps fail with "exit 127: apptainer: No such file or directory", set the
+    // module's bin path here (check `module show Apptainer/...` for the exact path):
+    // withName: '.*' { clusterOptions = '--mail-type=NONE --export=ALL,PATH=/apps/.../Apptainer/1.2.5-GCCcore-12.3.0/bin:$PATH' }
+}
+
+// Apptainer is the container runtime on Phoenix.
+apptainer {
+    enabled    = true
+    autoMounts = true
+    runOptions = '--bind /scratchdata1'   // so containers can see the scratch work dir
+}
+</pre>
+              <p>Nextflow loads <code>nextflow.config</code> automatically from the project folder, so all run scripts pick it up. If Phoenix requires a partition or account, set <code>queue</code> / append <code>--account=ACCOUNT</code> to <code>clusterOptions</code> here while keeping <code>--mail-type=NONE</code>.</p>
+          </details>
+          <p class="step-tip slurm-tip"><strong>Submit with sbatch:</strong> the full run is started with <code>sbatch scripts/run.sh</code>, which sends it to SLURM as a compute-node job. Do not run <code>bash scripts/run.sh</code> on the login node. <code>monitor_run.sh</code> stays a lightweight helper you run directly on the login node (not via <code>sbatch</code>) to check <code>squeue</code> and the logs.</p>
+          <div class="script-source">
+            <details>
+              <summary>View <code>scripts/run.sh</code> source</summary>
+              <div class="code-block">
+                <button class="copy-btn" type="button">Copy</button>
+                <pre><code>#!/usr/bin/env bash
+#SBATCH --job-name=cutandrun_full
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1         # Nextflow driver only; pipeline steps run as their own SLURM jobs
+#SBATCH --mem=8GB                 # driver memory (per-step CPU/memory come from nextflow.config)
+#SBATCH --time=72:00:00           # driver must outlast the whole pipeline
+#SBATCH -p batch                  # default Phoenix partition for the driver job
+# #SBATCH --account=&lt;account&gt;          # uncomment/set if Phoenix requires an account
+# #SBATCH --mail-type=ALL
+# #SBATCH --mail-user=you@adelaide.edu.au
+set -euo pipefail
+
+CONFIG="${CONFIG:-configs/configure.yaml}"
+mkdir -p logs
+
+get_config() {
+  [[ -f "$CONFIG" ]] || return 0
+  awk -F': *' -v key="$1" '$1 == key { v=$2; gsub(/^[\042\047]+|[\042\047]+$/, "", v); print v; exit }' "$CONFIG"
+}
+
+CACHE_DIR="$(get_config cache_dir)"
+
+# --- Phoenix HPC environment (adjust module versions if Phoenix changes them) ---
+# Compute nodes have no internet. Pre-pull the pipeline ONCE on a login node:
+#   nextflow pull nf-core/cutandrun -r &lt;version&gt;
+module purge 2&gt; /dev/null || true
+module load Nextflow/25.10.2 2&gt; /dev/null || true
+module load Apptainer/1.2.5-GCCcore-12.3.0 2&gt; /dev/null || true
+export NXF_OPTS='-Xms1g -Xmx4g'
+export NXF_OFFLINE='true'
+export NXF_APPTAINER_CACHEDIR="${NXF_APPTAINER_CACHEDIR:-${CACHE_DIR:-$PWD/apptainer_cache}}"
+export NXF_SINGULARITY_CACHEDIR="${NXF_SINGULARITY_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
+export APPTAINER_CACHEDIR="${APPTAINER_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
+mkdir -p "$NXF_APPTAINER_CACHEDIR" "$NXF_SINGULARITY_CACHEDIR" "$APPTAINER_CACHEDIR"
+
+PROFILE="$(get_config profile)"
+PROFILE="${PROFILE:-apptainer}"
+PIPELINE_VERSION="$(get_config pipeline_version)"
+PIPELINE_VERSION="${PIPELINE_VERSION:-3.2.2}"
+SAMPLESHEET="$(get_config samplesheet)"
+OUTDIR="$(get_config outdir)"
+REFERENCE="$(get_config reference)"
+ANNOTATION="$(get_config annotation)"
+SPIKEIN_FASTA="$(get_config spikein_fasta)"
+BLACKLIST="$(get_config blacklist)"
+PEAKCALLER="$(get_config peakcaller)"
+PEAKCALLER="${PEAKCALLER:-seacr}"
+NORMALISATION_MODE="$(get_config normalisation_mode)"
+NORMALISATION_MODE="${NORMALISATION_MODE:-Spikein}"
+USE_CONTROL="$(get_config use_control)"
+USE_CONTROL="${USE_CONTROL:-true}"
+DEDUP_TARGET_READS="$(get_config dedup_target_reads)"
+DEDUP_TARGET_READS="${DEDUP_TARGET_READS:-true}"
+IGG_SCALE_FACTOR="$(get_config igg_scale_factor)"
+IGG_SCALE_FACTOR="${IGG_SCALE_FACTOR:-0.5}"
+SEACR_NORM="$(get_config seacr_norm)"
+SEACR_NORM="${SEACR_NORM:-non}"
+SEACR_STRINGENT="$(get_config seacr_stringent)"
+SEACR_STRINGENT="${SEACR_STRINGENT:-stringent}"
+MACS2_NARROW_PEAK="$(get_config macs2_narrow_peak)"
+MACS2_NARROW_PEAK="${MACS2_NARROW_PEAK:-true}"
+MACS2_QVALUE="$(get_config macs2_qvalue)"
+MACS2_QVALUE="${MACS2_QVALUE:-0.01}"
+MACS_GSIZE="$(get_config macs_gsize)"
+SKIP_HEATMAPS="$(get_config skip_heatmaps)"
+SKIP_HEATMAPS="${SKIP_HEATMAPS:-false}"
+DT_CALC_ALL_MATRIX="$(get_config dt_calc_all_matrix)"
+DT_CALC_ALL_MATRIX="${DT_CALC_ALL_MATRIX:-false}"
+WORKDIR="$(get_config workdir)"
+MEMORY="$(get_config memory)"
+CPU="$(get_config cpu)"
+WALLTIME="$(get_config walltime)"
+BOWTIE2_RESOURCE_CONFIG="$(get_config bowtie2_resource_config)"
+NF_CONFIG="${NF_CONFIG:-nextflow.config}"
+
+# Write resource limits as a Nextflow config. nf-core/cutandrun keeps the
+# --max_cpus/--max_memory/--max_time params, but process.resourceLimits is the
+# robust way to cap every step (Nextflow 24.04+; ignored on older versions).
+write_resource_config() {
+  local res=() mem_gb conf="configs/resource_limits.config"
+  mem_gb="$(printf '%s' "$MEMORY" | grep -oE '^[0-9]+(\.[0-9]+)?' || true)"
+  [[ -n "$CPU" &amp;&amp; "$CPU" != "auto" &amp;&amp; "$CPU" != "unknown" ]] &amp;&amp; res+=("cpus: ${CPU}")
+  [[ -n "$mem_gb" ]] &amp;&amp; res+=("memory: ${mem_gb}.GB")
+  [[ -n "$WALLTIME" &amp;&amp; "$WALLTIME" != "auto" &amp;&amp; "$WALLTIME" != "unknown" ]] &amp;&amp; res+=("time: ${WALLTIME}")
+  if [[ ${#res[@]} -gt 0 ]]; then
+    mkdir -p configs
+    printf 'process {\n  resourceLimits = [ %s ]\n}\n' "$(
+      IFS=,
+      echo "${res[*]}"
+    )" &gt; "$conf"
+    printf '%s' "$conf"
+  fi
+}
+
+if ! command -v nextflow &gt; /dev/null 2&gt;&amp;1; then
+  echo "ERROR: nextflow not found in PATH. Load/install Nextflow first (e.g. 'module load Nextflow')." &gt;&amp;2
+  exit 1
+fi
+echo "Using nf-core/cutandrun version: $PIPELINE_VERSION"
+
+# nf-core/cutandrun takes a GTF annotation (it derives a gene BED internally).
+# If you only have a GFF3, convert it once, e.g.:
+#   gffread genes.gff3 -T -o genes.gtf
+cmd=(nextflow run nf-core/cutandrun
+  -r "$PIPELINE_VERSION"
+  -offline
+  --igenomes_ignore
+  -profile "$PROFILE"
+  --input "$SAMPLESHEET"
+  --outdir "$OUTDIR"
+  --fasta "$REFERENCE"
+  --gtf "$ANNOTATION"
+  --peakcaller "$PEAKCALLER"
+  --normalisation_mode "$NORMALISATION_MODE"
+  -work-dir "$WORKDIR")
+
+if [[ -f "$NF_CONFIG" ]]; then
+  cmd+=(-c "$NF_CONFIG")
+fi
+
+# Spike-in genome is aligned in every run; provide a local FASTA so it works
+# offline on Phoenix compute nodes (E. coli K12 MG1655 by default).
+if [[ -n "$SPIKEIN_FASTA" &amp;&amp; -f "$SPIKEIN_FASTA" ]]; then
+  cmd+=(--spikein_fasta "$SPIKEIN_FASTA")
+fi
+
+# Optional ENCODE-style blacklist of problematic regions.
+if [[ -n "$BLACKLIST" &amp;&amp; -f "$BLACKLIST" ]]; then
+  cmd+=(--blacklist "$BLACKLIST")
+fi
+
+# IgG control normalisation of peaks (default on). Disable for designs with no control.
+if [[ "$USE_CONTROL" != "true" ]]; then
+  cmd+=(--use_control false)
+fi
+
+# nf-core/cutandrun defaults to deduplicating control reads only. This guide
+# defaults to a conservative target/control-consistent policy; set
+# dedup_target_reads: false if you intentionally want the official default.
+if [[ "$DEDUP_TARGET_READS" == "true" ]]; then
+  cmd+=(--dedup_target_reads)
+fi
+
+if [[ -n "$IGG_SCALE_FACTOR" ]]; then
+  cmd+=(--igg_scale_factor "$IGG_SCALE_FACTOR")
+fi
+
+if [[ -n "$SEACR_NORM" ]]; then
+  cmd+=(--seacr_norm "$SEACR_NORM")
+fi
+
+if [[ -n "$SEACR_STRINGENT" ]]; then
+  cmd+=(--seacr_stringent "$SEACR_STRINGENT")
+fi
+
+# MACS2 needs an effective genome size when no iGenomes reference is used.
+if [[ "$PEAKCALLER" == *macs2* &amp;&amp; -n "$MACS_GSIZE" ]]; then
+  cmd+=(--macs_gsize "$MACS_GSIZE")
+fi
+if [[ "$PEAKCALLER" == *macs2* ]]; then
+  cmd+=(--macs2_narrow_peak "$MACS2_NARROW_PEAK")
+  if [[ -n "$MACS2_QVALUE" ]]; then
+    cmd+=(--macs2_qvalue "$MACS2_QVALUE")
+  fi
+fi
+
+cmd+=(--skip_heatmaps "$SKIP_HEATMAPS")
+cmd+=(--dt_calc_all_matrix "$DT_CALC_ALL_MATRIX")
+
+RES_CONF="$(write_resource_config)"
+if [[ -n "$RES_CONF" ]]; then
+  cmd+=(-c "$RES_CONF")
+fi
+if [[ -n "$BOWTIE2_RESOURCE_CONFIG" &amp;&amp; -f "$BOWTIE2_RESOURCE_CONFIG" ]]; then
+  cmd+=(-c "$BOWTIE2_RESOURCE_CONFIG")
+fi
+
+extra_args=("$@")
+has_resume=false
+for arg in "${extra_args[@]}"; do
+  [[ "$arg" == "-resume" ]] &amp;&amp; has_resume=true
+done
+if [[ "$has_resume" == "false" ]]; then
+  extra_args=(-resume "${extra_args[@]}")
+fi
+
+"${cmd[@]}" "${extra_args[@]}" 2&gt;&amp;1 | tee logs/full_run.log
+</code></pre>
+              </div>
+            </details>
+          </div>
+          <div class="script-source">
+            <details>
+              <summary>View <code>scripts/monitor_run.sh</code> source</summary>
+              <div class="code-block">
+                <button class="copy-btn" type="button">Copy</button>
+                <pre><code>#!/usr/bin/env bash
+set -euo pipefail
+
+echo "## Job status"
+squeue -u "$USER" 2&gt; /dev/null || true
+
+echo
+echo "## Disk usage"
+du -sh results work logs reports 2&gt; /dev/null || true
+
+echo
+echo "## Recent Nextflow log"
+tail -80 .nextflow.log 2&gt; /dev/null || echo "No .nextflow.log found"
+
+echo
+echo "## Run history (nextflow log)"
+nextflow log 2&gt; /dev/null | tail -6 || echo "nextflow log unavailable (run from the project dir after a run starts)"
+
+echo
+echo "## Failed tasks"
+grep -iE "failed|error|killed|oom-kill|slurmstepd|DUE TO TIME LIMIT|disk quota exceeded" .nextflow.log 2&gt; /dev/null | tail -40 || true
+
+echo
+echo "## Slurm accounting (recent jobs)"
+sacct -u "$USER" --format=JobID,JobName%20,State,ExitCode,Elapsed,ReqMem,MaxRSS 2&gt; /dev/null | tail -15 || echo "sacct unavailable"
+
+echo
+echo "## Most recent failed-task log"
+latest_err=""
+for err in work/*/*/.command.err; do
+  [[ -e "$err" ]] || continue
+  if [[ -z "$latest_err" || "$err" -nt "$latest_err" ]]; then
+    latest_err="$err"
+  fi
+done
+if [[ -n "$latest_err" ]]; then
+  echo "From: $latest_err"
+  tail -20 "$latest_err" 2&gt; /dev/null || true
+else
+  echo "No .command.err found under work/ yet."
+fi
+
+echo
+echo "Tips:"
+echo "- 'nextflow log &lt;run_name&gt;' lists each task's work directory."
+echo "- In a task work dir, inspect .command.err, .command.log and .command.out."
+echo "- After a safe fix, resume with: sbatch scripts/run.sh -resume"
+</code></pre>
+              </div>
+            </details>
+          </div>
+        </article>
+
+        <article class="step-detail" data-step-panel="7">
+          <div class="step-title-row">
+            <h2>Step 7 — Download Results</h2>
+            <span class="context-pill local-pill">Local</span>
+          </div>
+          <p class="step-purpose">Transfer final results from Phoenix back to local storage using rsync.</p>
+          <div class="action-notes-grid">
+            <div class="action-block">
+              <p><strong>What You Do:</strong></p>
+              <ol>
+            <li>Open your local terminal, move into your local project folder, and download results from Phoenix, run:
+              <pre data-command="download-rsync"></pre>
+            </li>
+            <li>Optionally build a combined project report (project info + MultiQC summary), run:
+              <pre data-command="step7-report"></pre>
+            </li>
+            <li><a href="documents.html#after-results">Next step: review your QC and plan downstream analysis</a>.</li>
+              </ol>
+            </div>
+            <div class="pipeline-side">
+            <details class="notes-block pipeline-does-block">
+              <summary>What Scripts Will Do</summary>
+              <p><code>download_results.sh</code></p>
+              <ul>
+                <li>Download results into four local folders that match <strong>What You Will Get</strong>: <code>analysis_data/</code>, <code>qc_report/</code>, <code>run_metadata/</code>, and <code>reproducibility_docs/</code></li>
+                <li>Bring back called/consensus peaks, bigWig coverage tracks and BED fragments, MultiQC, deepTools reports when generated, pipeline metadata, validation checks, logs, configs, scripts, project docs, reference metadata, and the samplesheet</li>
+                <li>Skip BAM/CRAM files by default (set <code>INCLUDE_BAM=true</code> to include them), write a download log, and report file counts for each folder</li>
+              </ul>
+              <p><code>make_report.R</code> (optional)</p>
+              <ul>
+                <li>Read project info from <code>configs/configure.yaml</code> and the MultiQC general statistics</li>
+                <li>Write <code>downloaded_results/qc_report/project_report.md</code> combining project metadata, versions, run settings, and a per-sample QC summary table</li>
+                <li>Uses base R only (no extra packages); skips gracefully if MultiQC output is not present yet</li>
+              </ul>
+            </details>
+            </div>
+          </div>
+          <details class="notes-block notes-bottom">
+          <summary>What You Will Get</summary>
+          <p><code>downloaded_results/</code> is organized into four folders that match the sections below.</p>
+          <div class="output-grid mini-output-grid full-output-grid">
+            <article class="output-card">
+              <h3>Analysis Data</h3>
+              <p class="label">Files</p>
+              <p><code>analysis_data/</code></p>
+              <p>SEACR / MACS2 called peaks (<code>.bed</code>)</p>
+              <p>consensus peaks per group</p>
+              <p>bigWig coverage tracks + BED fragments</p>
+              <p class="label">Use</p>
+              <p>Peak annotation (ChIPseeker)</p>
+              <p>Differential binding</p>
+              <p>IGV / track visualisation</p>
+            </article>
+            <article class="output-card">
+              <h3>QC Report</h3>
+              <p class="label">Files</p>
+              <p><code>qc_report/</code></p>
+              <p><code>multiqc_report.html</code></p>
+              <p>deepTools heatmaps + QC when generated</p>
+              <p>peak QC, FRiP, IGV session</p>
+              <p class="label">Use</p>
+              <p>Quality assessment</p>
+              <p>Spike-in / alignment review</p>
+              <p>Peak reproducibility review</p>
+            </article>
+            <article class="output-card">
+              <h3>Run Metadata</h3>
+              <p class="label">Files</p>
+              <p><code>run_metadata/</code></p>
+              <p><code>pipeline_info/</code> + <code>checks/</code></p>
+              <p><code>software_versions.yml</code></p>
+              <p><code>params.json</code></p>
+              <p><code>execution_report.html</code></p>
+              <p><code>timeline.html</code></p>
+              <p class="label">Use</p>
+              <p>Track software versions</p>
+              <p>Track parameters</p>
+              <p>Record runtime details</p>
+            </article>
+            <article class="output-card">
+              <h3>Reproducibility Docs</h3>
+              <p class="label">Files</p>
+              <p><code>reproducibility_docs/</code></p>
+              <p><code>README.md</code></p>
+              <p><code>samplesheet.csv</code></p>
+              <p><code>configure.yaml</code></p>
+              <p><code>run.sh</code></p>
+              <p><code>reference_metadata.txt</code></p>
+              <p class="label">Use</p>
+              <p>Re-run project</p>
+              <p>Share with collaborators</p>
+              <p>Audit analysis settings</p>
+            </article>
+          </div>
+          </details>
+          <details class="notes-block notes-bottom">
+            <summary>Notes</summary>
+            <ul>
+              <li>Resume-safe rsync allows interrupted downloads to continue.</li>
+              <li>Check the download log; the script reports how many files were received.</li>
+              <li>BAM/CRAM are excluded by default; set <code>INCLUDE_BAM=true</code> if you need the alignments.</li>
+            </ul>
+          </details>
+          <div class="script-source">
+            <details>
+              <summary>View <code>scripts/download_results.sh</code> source</summary>
+              <div class="code-block">
+                <button class="copy-btn" type="button">Copy</button>
+                <pre><code>#!/usr/bin/env bash
+set -euo pipefail
+
+CONFIG="${CONFIG:-configs/configure.yaml}"
+LOCAL_DEST="${LOCAL_DEST:-./downloaded_results}"
+INCLUDE_BAM="${INCLUDE_BAM:-false}"
+LOG="logs/download_results.log"
+ANALYSIS_DIR="$LOCAL_DEST/analysis_data"
+QC_DIR="$LOCAL_DEST/qc_report"
+RUN_METADATA_DIR="$LOCAL_DEST/run_metadata"
+REPRO_DIR="$LOCAL_DEST/reproducibility_docs"
+mkdir -p logs "$ANALYSIS_DIR" "$QC_DIR" "$RUN_METADATA_DIR" "$REPRO_DIR"
+
+get_config() {
+  [[ -f "$CONFIG" ]] || return 0
+  awk -F': *' -v key="$1" '$1 == key { v=$2; gsub(/^[\042\047]+|[\042\047]+$/, "", v); print v; exit }' "$CONFIG"
+}
+
+HPC_USER="${HPC_USER:-$(get_config hpc_user)}"
+HPC_HOST="${HPC_HOST:-$(get_config hpc_host)}"
+HPC_PROJECT_DIR="${HPC_PROJECT_DIR:-$(get_config hpc_project_dir)}"
+HPC_SOURCE="${HPC_USER}@${HPC_HOST}:${HPC_PROJECT_DIR%/}"
+
+if [[ -z "$HPC_USER" || "$HPC_USER" == "your_username" || "$HPC_USER" == "your_user" ||
+  -z "$HPC_HOST" || "$HPC_HOST" == "your.cluster.edu" || "$HPC_HOST" == "hpc.example.edu" ||
+  -z "$HPC_PROJECT_DIR" || "$HPC_PROJECT_DIR" == /path/on/hpc/* || "$HPC_PROJECT_DIR" == /hpc/path/to/project ]]; then
+  echo "ERROR: Phoenix download source is not configured." &gt;&amp;2
+  echo "Set HPC_USER, HPC_HOST, and HPC_PROJECT_DIR, or run Step 3 configure with the correct values." &gt;&amp;2
+  exit 2
+fi
+
+EXCLUDES=(--exclude 'work/' --exclude '.nextflow/')
+if [[ "$INCLUDE_BAM" != "true" ]]; then
+  EXCLUDES+=(--exclude '*.bam' --exclude '*.bai' --exclude '*.cram')
+fi
+
+rsync_from_hpc() {
+  local dest="$1"
+  shift
+  mkdir -p "$dest"
+  rsync -avh --partial --progress --ignore-missing-args \
+    "${EXCLUDES[@]}" \
+    "$@" \
+    "$dest/" 2&gt;&amp;1 | tee -a "$LOG"
+}
+
+: &gt; "$LOG"
+
+# Analysis data: called/consensus peaks (SEACR and/or MACS2) plus the bigWig
+# coverage tracks and BED fragments used downstream and in IGV.
+rsync_from_hpc "$ANALYSIS_DIR" \
+  "${HPC_SOURCE%/}/results/03_peak_calling" \
+  "${HPC_SOURCE%/}/results/02_alignment/bigwig" \
+  "${HPC_SOURCE%/}/results/02_alignment/bed"
+
+# QC report: MultiQC, deepTools QC/heatmaps when generated, peak QC, IGV
+# session, read QC, trimming reports, and the project validation reports.
+rsync_from_hpc "$QC_DIR" \
+  "${HPC_SOURCE%/}/results/04_reporting" \
+  "${HPC_SOURCE%/}/results/multiqc" \
+  "${HPC_SOURCE%/}/results/01_prealign" \
+  "${HPC_SOURCE%/}/reports"
+
+# Run metadata: Nextflow/nf-core execution provenance, validation/check
+# outputs, and runtime logs.
+rsync_from_hpc "$RUN_METADATA_DIR" \
+  "${HPC_SOURCE%/}/results/pipeline_info" \
+  "${HPC_SOURCE%/}/checks" \
+  "${HPC_SOURCE%/}/logs" \
+  "${HPC_SOURCE%/}/.nextflow.log"
+
+# Reproducibility docs: inputs and project files needed to understand/rerun.
+rsync_from_hpc "$REPRO_DIR" \
+  "${HPC_SOURCE%/}/configs" \
+  "${HPC_SOURCE%/}/scripts" \
+  "${HPC_SOURCE%/}/README.md" \
+  "${HPC_SOURCE%/}/PROJECT_INFO.md" \
+  "${HPC_SOURCE%/}/nextflow.config" \
+  "${HPC_SOURCE%/}/reference_metadata.txt" \
+  "${HPC_SOURCE%/}/input/samplesheet.csv"
+
+echo "Downloaded into: $LOCAL_DEST"
+echo "Files received:"
+for category in "$ANALYSIS_DIR" "$QC_DIR" "$RUN_METADATA_DIR" "$REPRO_DIR"; do
+  count="$(find "$category" -type f | wc -l | tr -d ' ')"
+  echo "  $(basename "$category"): $count files"
+done
+find "$LOCAL_DEST" -type f | wc -l | sed 's/^/  total files: /'
+echo "Download log: $LOG"
+</code></pre>
+              </div>
+            </details>
+          </div>
+          <div class="script-source">
+            <details>
+              <summary>View <code>scripts/make_report.R</code> source</summary>
+              <div class="code-block">
+                <button class="copy-btn" type="button">Copy</button>
+                <pre><code>#!/usr/bin/env Rscript
+# Build a plain-text project report that combines project metadata
+# (configs/configure.yaml + PROJECT_INFO.md) with the MultiQC general
+# statistics produced by nf-core/cutandrun. Uses base R only (no packages).
+#
+# Usage:
+#   Rscript scripts/make_report.R [results_dir] [out_file]
+# Defaults:
+#   results_dir = downloaded_results
+#   out_file    = downloaded_results/qc_report/project_report.md
+
+args &lt;- commandArgs(trailingOnly = TRUE)
+results_dir &lt;- if (length(args) &gt;= 1 &amp;&amp; nzchar(args[1])) args[1] else "downloaded_results"
+out_file    &lt;- if (length(args) &gt;= 2 &amp;&amp; nzchar(args[2])) args[2] else file.path(results_dir, "qc_report", "project_report.md")
+config_file &lt;- Sys.getenv("CONFIG", "configs/configure.yaml")
+
+dir.create(dirname(out_file), showWarnings = FALSE, recursive = TRUE)
+
+# --- minimal YAML reader: "key: value" with optional quotes ---------------
+read_yaml_flat &lt;- function(path) {
+  vals &lt;- list()
+  if (!file.exists(path)) return(vals)
+  for (ln in readLines(path, warn = FALSE)) {
+    if (!grepl(":", ln, fixed = TRUE)) next
+    key &lt;- trimws(sub(":.*$", "", ln))
+    val &lt;- trimws(sub("^[^:]*:", "", ln))
+    val &lt;- sub('^"(.*)"$', "\\1", val)
+    val &lt;- sub("^'(.*)'$", "\\1", val)
+    if (nzchar(key)) vals[[key]] &lt;- val
+  }
+  vals
+}
+
+cfg &lt;- read_yaml_flat(config_file)
+get &lt;- function(k, default = "(not set)") {
+  v &lt;- cfg[[k]]
+  if (is.null(v) || !nzchar(v)) default else v
+}
+
+ctrl_label &lt;- if (identical(get("use_control", ""), "true")) "enabled (IgG control)" else "disabled"
+
+# --- locate the MultiQC general stats table -------------------------------
+stats_file &lt;- NA_character_
+if (dir.exists(results_dir)) {
+  search_dirs &lt;- c(
+    file.path(results_dir, "qc_report"),
+    file.path(results_dir, "results", "04_reporting", "multiqc"),
+    file.path(results_dir, "04_reporting", "multiqc"),
+    file.path(results_dir, "multiqc"),
+    results_dir
+  )
+  search_dirs &lt;- unique(search_dirs[dir.exists(search_dirs)])
+  hits &lt;- unlist(lapply(search_dirs, function(path) {
+    list.files(path, pattern = "multiqc_general_stats\\.txt$",
+               recursive = TRUE, full.names = TRUE)
+  }), use.names = FALSE)
+  if (length(hits) &gt; 0) stats_file &lt;- hits[1]
+}
+
+con &lt;- file(out_file, open = "wt")
+w &lt;- function(...) cat(..., "\n", sep = "", file = con)
+
+w("# Project Report")
+w("")
+w("## Project")
+w("")
+w("- Project Name: ", get("project_name"))
+w("- Project Description: ", get("project_description"))
+w("- Project Owner: ", get("project_owner"))
+w("- Created Date: ", get("created_date"))
+w("")
+w("## Versions")
+w("")
+w("- Guide Version: ", get("guide_version"))
+w("- Template Version: ", get("template_version"))
+w("- Pipeline Version: nf-core/cutandrun ", get("pipeline_version"))
+w("")
+w("## Workflow")
+w("")
+w("- Aligner: Bowtie2")
+w("- Peak caller: ", get("peakcaller"))
+w("- Normalisation mode: ", get("normalisation_mode"))
+w("- IgG control: ", ctrl_label)
+w("- Profile: ", get("profile"))
+w("- Samples (configured): ", get("sample_count"))
+w("- Reference: ", get("reference"))
+w("- Annotation (GTF): ", get("annotation"))
+w("- Spike-in FASTA: ", get("spikein_fasta"))
+w("")
+w("## MultiQC Summary")
+w("")
+
+if (is.na(stats_file)) {
+  w("MultiQC general stats not found under '", results_dir,
+    "'. Run the pipeline, then run scripts/download_results.sh before re-running this script.")
+} else {
+  w("Source: ", stats_file)
+  w("")
+  df &lt;- tryCatch(
+    read.delim(stats_file, header = TRUE, check.names = FALSE,
+               stringsAsFactors = FALSE, na.strings = c("", "NA")),
+    error = function(e) NULL
+  )
+  if (is.null(df) || nrow(df) == 0) {
+    w("Could not parse the MultiQC stats table.")
+  } else {
+    # Keep the sample column plus up to 7 metric columns for readability.
+    keep &lt;- seq_len(min(ncol(df), 8))
+    df &lt;- df[, keep, drop = FALSE]
+    # round numeric columns
+    for (j in seq_along(df)) {
+      if (is.numeric(df[[j]])) df[[j]] &lt;- round(df[[j]], 2)
+    }
+    hdr &lt;- names(df)
+    w("| ", paste(hdr, collapse = " | "), " |")
+    w("|", paste(rep(" --- ", length(hdr)), collapse = "|"), "|")
+    for (i in seq_len(nrow(df))) {
+      row &lt;- vapply(df[i, ], function(x) {
+        x &lt;- as.character(x); if (is.na(x)) "" else x
+      }, character(1))
+      w("| ", paste(row, collapse = " | "), " |")
+    }
+    w("")
+    w("Rows: ", nrow(df), " sample(s). Open the full MultiQC HTML report for complete QC.")
+  }
+}
+
+close(con)
+cat("Wrote", out_file, "\n")
+</code></pre>
+              </div>
+            </details>
+          </div>
+        </article>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const tabs = document.querySelectorAll('.step-tab');
+    const panels = document.querySelectorAll('.step-detail');
+    const storagePrefix = 'happy-cutandrun-paths-';
+    const defaults = {
+      localPath: '',
+      hpcUser: 'a1234567',
+      hpcHost: 'p2-log-2.hpc.adelaide.edu.au',
+      projectName: '',
+      projectDescription: '',
+      projectOwner: ''
+    };
+    const pathInputs = {
+      localPath: document.getElementById('localPath'),
+      hpcUser: document.getElementById('hpcUser'),
+      hpcHost: document.getElementById('hpcHost'),
+      projectName: document.getElementById('projectName'),
+      projectDescription: document.getElementById('projectDescription'),
+      projectOwner: document.getElementById('projectOwner')
+    };
+    const peakcallerMode = document.getElementById('peakcallerMode');
+    const peakcallerHelp = document.getElementById('peakcallerHelp');
+    const normalisationMode = document.getElementById('normalisationMode');
+    const useControl = document.getElementById('useControl');
+
+    const prereqTab = document.querySelector('.prereq-tab');
+    if (prereqTab) {
+      prereqTab.addEventListener('click', () => {
+        tabs.forEach((item) => {
+          item.classList.remove('active');
+          item.setAttribute('aria-selected', 'false');
+        });
+        prereqTab.classList.add('active');
+        prereqTab.setAttribute('aria-selected', 'true');
+        panels.forEach((panel) => {
+          panel.classList.toggle('active', panel.dataset.stepPanel === 'prereq');
+        });
+        document.querySelector('.step-detail-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const step = tab.dataset.step;
+        prereqTab?.classList.remove('active');
+        prereqTab?.setAttribute('aria-selected', 'false');
+        tabs.forEach((item) => {
+          item.classList.toggle('active', item === tab);
+          item.setAttribute('aria-selected', item === tab ? 'true' : 'false');
+        });
+        panels.forEach((panel) => {
+          panel.classList.toggle('active', panel.dataset.stepPanel === step);
+        });
+        if (step === '3') syncRunChoices();
+      });
+    });
+
+    panels.forEach((panel) => {
+      if (panel.dataset.stepPanel === 'prereq') return;
+      if (panel.querySelector('.step-bottom-nav')) return;
+      const current = Number(panel.dataset.stepPanel);
+      const nav = document.createElement('nav');
+      nav.className = 'step-bottom-nav';
+      nav.setAttribute('aria-label', 'Step navigation');
+
+      const prev = document.createElement('button');
+      prev.type = 'button';
+      prev.className = 'step-nav-btn prev';
+      prev.textContent = current > 1 ? `← Previous Step ${current - 1}` : '← Previous Step';
+      prev.disabled = current === 1;
+      prev.addEventListener('click', () => {
+        document.querySelector(`.step-tab[data-step="${current - 1}"]`)?.click();
+        document.querySelector('.step-detail-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      const next = document.createElement('button');
+      next.type = 'button';
+      next.className = 'step-nav-btn next';
+      next.textContent = current < 7 ? `Next Step ${current + 1} →` : 'Next Step →';
+      next.disabled = current === 7;
+      next.addEventListener('click', () => {
+        document.querySelector(`.step-tab[data-step="${current + 1}"]`)?.click();
+        document.querySelector('.step-detail-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+
+      nav.append(prev, next);
+      panel.appendChild(nav);
+    });
+
+    function fieldValue(key) {
+      const input = pathInputs[key];
+      const value = input ? input.value.trim() : '';
+      return value || defaultValue(key);
+    }
+
+    function defaultValue(key) {
+      if (key === 'localPath') return defaultLocalPath();
+      return defaults[key];
+    }
+
+    function defaultLocalPath() {
+      return `/Users/yourname/cutandrun_projects/${folderNameFor('template')}`;
+    }
+
+    function cleanShellValue(value) {
+      return String(value || '').replace(/[\r\n]/g, ' ').trim();
+    }
+
+    function shellQuote(value) {
+      return `"${cleanShellValue(value).replace(/(["\\$`])/g, '\\$1')}"`;
+    }
+
+    function trailingSlash(value) {
+      const cleaned = cleanShellValue(value);
+      return cleaned.endsWith('/') ? cleaned : `${cleaned}/`;
+    }
+
+    function pathBasename(value) {
+      const cleaned = cleanShellValue(value).replace(/\/+$/, '');
+      return cleaned.split('/').filter(Boolean).pop() || 'my_project';
+    }
+
+    function hpcParentPath() {
+      return `/hpcfs/users/${fieldValue('hpcUser')}/easy_cutandrun_projects`;
+    }
+
+    function remoteProjectPath() {
+      const parent = hpcParentPath();
+      return `${parent}/${pathBasename(fieldValue('localPath'))}`;
+    }
+
+    function sshTarget() {
+      return `${fieldValue('hpcUser')}@${fieldValue('hpcHost')}`;
+    }
+
+    function commandFor(key) {
+      const local = fieldValue('localPath');
+      const hpc = hpcParentPath();
+      const remoteProject = remoteProjectPath();
+      const target = sshTarget();
+      const qLocal = shellQuote(local);
+      const qHpc = shellQuote(hpc);
+      const qRemoteProject = shellQuote(remoteProject);
+      // Project metadata and Phoenix details are not typed on the command line.
+      // They are saved into the project's configs/configure.yaml when the
+      // template is downloaded (see patchConfigYaml), so every command stays a
+      // clean `scripts/...` call.
+      const buildConfigure = () => {
+        const parts = ['scripts/configure.sh'];
+        const pc = peakcallerMode?.value || 'seacr';
+        parts.push('--peakcaller', pc);
+        const nm = normalisationMode?.value || 'Spikein';
+        if (nm && nm !== 'Spikein') parts.push('--normalisation', nm);
+        const uc = useControl?.value || 'true';
+        if (uc !== 'true') parts.push('--no-control');
+        return parts.join(' ');
+      };
+
+      const commands = {
+        'local-mkdir': `mkdir -p ${qLocal}`,
+        'local-cd': `cd ${qLocal}`,
+        'local-context': `cd ${qLocal}`,
+        'local-chmod': `chmod -R u+rwX ${qLocal}`,
+        'hpc-ssh': `ssh ${target}`,
+        'hpc-connect': `ssh ${target}\ncd ${qRemoteProject}`,
+        'hpc-mkdir': `mkdir -p ${qHpc}`,
+        'hpc-cd': `cd ${qRemoteProject}`,
+        'hpc-context': `cd ${qRemoteProject}`,
+        'hpc-chmod': `chmod -R u+rwX ${qRemoteProject}`,
+        'hpc-chmod-group': `chmod -R u+rwX,g+rwX,o-rwx ${qRemoteProject}`,
+        'hpc-home-check': `pwd`,
+        'hpc-create-working-folder': `cd /hpcfs/users/$USER\nmkdir -p easy_cutandrun_projects\ncd easy_cutandrun_projects\npwd`,
+        'hpc-folder-locate': `ls -ld ${qRemoteProject}`,
+        'hpc-folder-check': `mkdir -p ${qRemoteProject}\nls -ld ${qRemoteProject}`,
+        'upload-rsync': `rsync -avh --progress \\\n  ${shellQuote(trailingSlash(local))} \\\n  ${shellQuote(`${target}:${trailingSlash(hpc)}`)}`,
+        'upload-rsync2': `cd ${qLocal}\nscripts/upload_to_hpc.sh`,
+        'download-rsync': `cd ${qLocal}\nscripts/download_results.sh`,
+        'step2-make': `scripts/make_samplesheet.sh`,
+        'step2-validate': `scripts/input_validate.sh`,
+        'step7-report': `Rscript scripts/make_report.R`,
+        'step3-configure': buildConfigure(),
+        'step5-smoke': `sbatch scripts/smoke_run.sh`,
+        'step5-one-sample': `sbatch scripts/one_sample_run.sh`,
+        'step6-run': `sbatch scripts/run.sh`,
+        'step6-monitor': `scripts/monitor_run.sh`,
+        'step6-resume': `sbatch scripts/run.sh`
+      };
+
+      return commands[key] || '';
+    }
+
+    const localCommandBoxes = new Set([
+      'local-mkdir',
+      'local-cd',
+      'local-context',
+      'local-chmod',
+      'hpc-ssh',
+      'upload-rsync2',
+      'upload-rsync',
+      'download-rsync',
+      'step2-make',
+      'step2-validate',
+      'step7-report',
+      'step3-configure'
+    ]);
+
+    const hpcCommandBoxes = new Set([
+      'hpc-connect',
+      'hpc-mkdir',
+      'hpc-cd',
+      'hpc-context',
+      'hpc-chmod',
+      'hpc-chmod-group',
+      'hpc-home-check',
+      'hpc-create-working-folder',
+      'hpc-folder-locate',
+      'hpc-folder-check',
+      'step5-smoke',
+      'step5-one-sample',
+      'step6-run',
+      'step6-monitor',
+      'step6-resume'
+    ]);
+
+    function updateCommands() {
+      updateLocalPathPlaceholder();
+      document.querySelectorAll('pre[data-command]').forEach((pre) => {
+        pre.textContent = commandFor(pre.dataset.command);
+        if (localCommandBoxes.has(pre.dataset.command)) {
+          pre.dataset.shell = 'local';
+        } else if (hpcCommandBoxes.has(pre.dataset.command)) {
+          pre.dataset.shell = 'hpc';
+        } else {
+          delete pre.dataset.shell;
+        }
+      });
+      updateDownloadNames();
+    }
+
+    function updateLocalPathPlaceholder() {
+      const input = pathInputs.localPath;
+      if (!input) return;
+      input.placeholder = defaultLocalPath();
+      syncDerivedLocalPath();
+    }
+
+    function isAutoLocalPath(value) {
+      const cleaned = cleanShellValue(value);
+      const currentDefault = defaultLocalPath();
+      return cleaned === currentDefault || /^\/Users\/yourname\/cutandrun_projects\/(my_project|template_project_v1\.0\.0|MY_CUTANDTAG_PROJECT_202606)$/.test(cleaned);
+    }
+
+    function syncDerivedLocalPath() {
+      const input = pathInputs.localPath;
+      if (!input) return;
+      if (!input.dataset.autofillProjectName) return;
+      input.value = defaultLocalPath();
+      localStorage.setItem(`${storagePrefix}localPath`, input.value);
+      localStorage.setItem(`${storagePrefix}localPathAutofill`, 'true');
+    }
+
+    // Name the downloaded ZIP after the project (if entered); otherwise keep
+    // a versioned default. The folder inside the ZIP is set later from
+    // project_name in configure.yaml.
+    function updateDownloadNames() {
+      const tmpl = document.getElementById('dlTemplate');
+      const demo = document.getElementById('dlDemo');
+      if (tmpl) tmpl.setAttribute('download', downloadNameFor('template'));
+      if (demo) demo.setAttribute('download', downloadNameFor('demo'));
+    }
+
+    function safeProjectName() {
+      const raw = pathInputs.projectName ? pathInputs.projectName.value.trim() : '';
+      // Keep Unicode (e.g. Chinese) letters/numbers; only replace characters
+      // that are unsafe in a filename, and collapse whitespace to underscores.
+      return raw
+        .replace(/[\/\\:*?"<>|\x00-\x1f]+/g, '_')
+        .replace(/\s+/g, '_')
+        .replace(/^[._]+|[._]+$/g, '')
+        .slice(0, 150);
+    }
+
+    // Base top-level folder inside each shipped ZIP.
+    const baseFolderFor = { template: 'template_project', demo: 'demo_project' };
+
+    // The folder the user gets after unzipping (and the .zip filename stem).
+    // Template uses the entered project name; the demo always keeps its name.
+    function folderNameFor(kind) {
+      if (kind === 'demo') return 'demo_project_v1.0.0';
+      const safe = safeProjectName();
+      return safe || 'template_project_v1.0.0';
+    }
+
+    function downloadNameFor(kind) {
+      return `${folderNameFor(kind)}.zip`;
+    }
+
+    function triggerBlobDownload(blob, filename) {
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 1500);
+    }
+
+    // Save the Step 1 inputs into the project's configs/configure.yaml so the
+    // scripts can read them and the on-page commands stay clean (no env vars).
+    function yamlEscape(v) {
+      return v.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    }
+    function patchConfigYaml(text) {
+      const v = (k) => (pathInputs[k] ? pathInputs[k].value.trim() : '');
+      const set = {
+        project_name: v('projectName'),
+        project_description: v('projectDescription'),
+        project_owner: v('projectOwner'),
+        hpc_user: v('hpcUser'),
+        hpc_host: v('hpcHost'),
+        hpc_project_dir: remoteProjectPath()
+      };
+      const seen = {};
+      let lines = text.split('\n').map((line) => {
+        const m = line.match(/^([a-z_]+):\s*/);
+        if (m && set[m[1]]) {
+          seen[m[1]] = true;
+          return `${m[1]}: "${yamlEscape(set[m[1]])}"`;
+        }
+        return line;
+      });
+      // Add any project_* keys the shipped file does not already contain.
+      const prepend = [];
+      ['project_name', 'project_description', 'project_owner'].forEach((k) => {
+        if (!seen[k] && set[k]) prepend.push(`${k}: "${yamlEscape(set[k])}"`);
+      });
+      return prepend.length ? prepend.join('\n') + '\n' + lines.join('\n') : lines.join('\n');
+    }
+
+    // Rewrite the ZIP's top-level folder to the target name so the extracted
+    // folder matches the .zip filename, bake the entered details into
+    // configs/configure.yaml, then save it.
+    async function downloadRenamedZip(url, baseFolder, targetFolder) {
+      const buf = await (await fetch(url)).arrayBuffer();
+      const zip = await JSZip.loadAsync(buf);
+      const out = new JSZip();
+      const prefix = `${baseFolder}/`;
+      for (const path of Object.keys(zip.files)) {
+        const entry = zip.files[path];
+        let newPath = path;
+        if (path === prefix) newPath = `${targetFolder}/`;
+        else if (path.startsWith(prefix)) newPath = `${targetFolder}/${path.slice(prefix.length)}`;
+        if (entry.dir) {
+          out.folder(newPath.replace(/\/$/, ''));
+        } else if (newPath.endsWith('/configs/configure.yaml')) {
+          out.file(newPath, patchConfigYaml(await entry.async('string')), { date: entry.date });
+        } else {
+          out.file(newPath, await entry.async('uint8array'), { date: entry.date });
+        }
+      }
+      const blob = await out.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+      triggerBlobDownload(blob, `${targetFolder}.zip`);
+    }
+
+    // The `download` attribute is ignored in some preview contexts, so we
+    // rebuild the ZIP client-side (renaming the inner folder) and save it.
+    // Falls back to a normal navigation if fetch/JSZip is unavailable.
+    function wireDownloads() {
+      [['dlTemplate', 'template'], ['dlDemo', 'demo']].forEach(([id, kind]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('click', (event) => {
+          const url = el.getAttribute('href');
+          if (!url || !window.fetch || !window.JSZip) return; // let the browser handle it
+          event.preventDefault();
+          downloadRenamedZip(url, baseFolderFor[kind], folderNameFor(kind))
+            .catch(() => { window.location.href = url; });
+        });
+      });
+    }
+
+    function updatePeakcallerHelp() {
+      if (!peakcallerMode || !peakcallerHelp) return;
+      const help = {
+        seacr: 'SEACR (recommended, default): designed for the low-background, sparse signal typical of CUT&Tag / CUT&RUN.',
+        macs2: 'MACS2: the classic ChIP-style peak caller; set macs_gsize for a non-iGenomes genome.',
+        'seacr,macs2': 'SEACR + MACS2: run both callers; SEACR (listed first) is the primary, MACS2 results are also written out.'
+      };
+      peakcallerHelp.textContent = help[peakcallerMode.value] || help.seacr;
+    }
+
+    function syncRunChoices() {
+      updatePeakcallerHelp();
+      updateCommands();
+    }
+
+    function hydratePathInputs() {
+      Object.entries(pathInputs).forEach(([key, input]) => {
+        if (!input) return;
+        const stored = localStorage.getItem(`${storagePrefix}${key}`);
+        if (input.tagName === 'SELECT') {
+          if (stored) input.value = stored;            // else keep the HTML default (p2-log-2)
+        } else {
+          input.value = stored || '';                  // text inputs show their placeholder
+        }
+      });
+
+      const localInput = pathInputs.localPath;
+      if (localInput) {
+        const wasAutofill = localStorage.getItem(`${storagePrefix}localPathAutofill`) === 'true';
+        if (wasAutofill || !localInput.value || isAutoLocalPath(localInput.value)) {
+          localInput.dataset.autofillProjectName = 'true';
+          localInput.value = defaultLocalPath();
+          localStorage.setItem(`${storagePrefix}localPath`, localInput.value);
+          localStorage.setItem(`${storagePrefix}localPathAutofill`, 'true');
+        } else {
+          delete localInput.dataset.autofillProjectName;
+          localStorage.removeItem(`${storagePrefix}localPathAutofill`);
+        }
+      }
+
+      Object.entries(pathInputs).forEach(([key, input]) => {
+        if (!input) return;
+        if (key === 'localPath') {
+          if (!input.value || isAutoLocalPath(input.value)) {
+            input.dataset.autofillProjectName = 'true';
+            input.value = defaultLocalPath();
+            localStorage.setItem(`${storagePrefix}localPath`, input.value);
+            localStorage.setItem(`${storagePrefix}localPathAutofill`, 'true');
+          } else {
+            delete input.dataset.autofillProjectName;
+            localStorage.removeItem(`${storagePrefix}localPathAutofill`);
+          }
+        }
+        input.addEventListener('input', () => {
+          if (key === 'localPath') {
+            if (!input.value || isAutoLocalPath(input.value)) {
+              input.dataset.autofillProjectName = 'true';
+              input.value = defaultLocalPath();
+              localStorage.setItem(`${storagePrefix}localPathAutofill`, 'true');
+            } else {
+              delete input.dataset.autofillProjectName;
+              localStorage.removeItem(`${storagePrefix}localPathAutofill`);
+            }
+          }
+          localStorage.setItem(`${storagePrefix}${key}`, input.value);
+          updateCommands();
+        });
+      });
+      updateCommands();
+    }
+
+    function installSaveButtons() {
+      document.querySelectorAll('.simple-path-box:not(.aligner-choice-box)').forEach((box) => {
+        if (box.querySelector('.save-inputs-btn')) return;
+        const fields = box.querySelectorAll('input, select, textarea');
+        if (!fields.length) return;
+        const last = fields[fields.length - 1];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'save-inputs-btn';
+        btn.textContent = 'Save';
+        const note = document.createElement('span');
+        note.className = 'save-inputs-note';
+        btn.addEventListener('click', () => {
+          Object.entries(pathInputs).forEach(([key, input]) => {
+            if (input) localStorage.setItem(`${storagePrefix}${key}`, input.value);
+          });
+          updateCommands();
+          btn.textContent = 'Saved ✓';
+          btn.classList.add('saved');
+          note.textContent = 'Saved in this browser.';
+          window.setTimeout(() => {
+            btn.textContent = 'Save';
+            btn.classList.remove('saved');
+            note.textContent = '';
+          }, 1800);
+        });
+        // Place the Save button inline, beside the last input.
+        if (last.parentElement && last.parentElement.classList.contains('simple-path-row')) {
+          last.parentElement.append(btn, note);
+        } else {
+          const wrap = document.createElement('div');
+          wrap.className = 'save-inline';
+          if (last.classList.contains('wide')) {
+            wrap.classList.add('wide');
+            last.classList.remove('wide');
+          }
+          last.parentNode.insertBefore(wrap, last);
+          wrap.append(last, btn, note);
+        }
+      });
+    }
+
+    function runIntro() {
+      const intro = document.getElementById('introOverlay');
+      if (!intro) return;
+
+      if (window.location.hash === '#before-you-start') {
+        intro.classList.remove('show', 'hide');
+        intro.setAttribute('aria-hidden', 'true');
+        return;
+      }
+
+      const skip = intro.querySelector('.intro-skip');
+      const scene = intro.querySelector('.intro-scene');
+      const start = document.getElementById('introStart');
+
+      let introClosed = false;
+      function closeIntro() {
+        if (introClosed) return;
+        introClosed = true;
+        intro.classList.add('hide');
+        window.setTimeout(() => {
+          intro.classList.remove('show', 'hide');
+          intro.setAttribute('aria-hidden', 'true');
+        }, 520);
+      }
+
+      intro.classList.add('show');
+      intro.setAttribute('aria-hidden', 'false');
+      skip?.addEventListener('click', closeIntro, { once: true });
+      start?.addEventListener('click', closeIntro, { once: true });
+      scene?.addEventListener('click', closeIntro);
+      scene?.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          closeIntro();
+        }
+      });
+    }
+
+    function installCommandCopyButtons() {
+      document.querySelectorAll('.step-detail pre[data-command]').forEach((pre) => {
+        if (pre.closest('.pre-copy-wrap')) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'pre-copy-wrap';
+        pre.parentNode.insertBefore(wrap, pre);
+        wrap.appendChild(pre);
+        const btn = document.createElement('button');
+        btn.className = 'copy-btn';
+        btn.type = 'button';
+        btn.textContent = 'Copy';
+        btn.setAttribute('aria-label', 'Copy command');
+        wrap.appendChild(btn);
+      });
+    }
+
+    function attachCopyButtons() {
+      document.querySelectorAll('.copy-btn').forEach((btn) => {
+        if (btn.dataset.copyReady === 'true') return;
+        btn.dataset.copyReady = 'true';
+        btn.addEventListener('click', () => {
+          const wrap = btn.closest('.pre-copy-wrap');
+          const pre = wrap?.querySelector('pre') || btn.parentElement.querySelector('pre');
+          const code = btn.parentElement.querySelector('pre code');
+          const text = pre ? pre.textContent : code?.textContent;
+          if (!text) return;
+          navigator.clipboard.writeText(text).then(() => {
+            const original = btn.textContent;
+            btn.textContent = 'Copied!';
+            btn.classList.add('copied');
+            window.setTimeout(() => {
+              btn.textContent = original;
+              btn.classList.remove('copied');
+            }, 1500);
+          });
+        });
+      });
+    }
+
+    peakcallerMode?.addEventListener('change', syncRunChoices);
+    normalisationMode?.addEventListener('change', updateCommands);
+    useControl?.addEventListener('change', updateCommands);
+    hydratePathInputs();
+    installSaveButtons();
+    syncRunChoices();
+    window.addEventListener('pageshow', syncRunChoices);
+    window.setTimeout(syncRunChoices, 0);
+    installCommandCopyButtons();
+    runIntro();
+    attachCopyButtons();
+    wireDownloads();
+  </script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+@import "../nf-core-rnaseq-hpc-guide/style.css";
+
+:root {
+  --accent: #2474c6;
+  --accent-soft: #e6f0fb;
+  --accent-line: #bfd8f3;
+  --purple: #2474c6;
+  --purple-soft: #e6f0fb;
+  --purple-line: #bfd8f3;
+  --purple-deep: #173f70;
+  --green: #2474c6;
+  --green-soft: #e6f0fb;
+  --green-line: #bfd8f3;
+  --green-deep: #173f70;
+  --panel: #e6f0fb;
+  --panel-deep: #cfe2f6;
+  --tag: #173f70;
+  --shadow: 0 16px 38px rgba(36, 116, 198, 0.12);
+}

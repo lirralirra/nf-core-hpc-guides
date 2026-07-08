@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>differentialabundance Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand"><div class="nav-title">differentialabundance Guide</div><div class="nav-subtitle">Differential analysis of feature-by-sample matrices on Phoenix.</div></div>
+    <div class="nav-links"><a class="active" href="index.html#before-you-start">Workflow</a><a href="documents.html">Documents</a><a href="faq.html">FAQ</a><a href="../combined-guide/index.html">← All guides</a></div>
+  </nav>
+  <main class="hands-page">
+    <section class="workflow-panel compact-workflow" aria-label="Interactive workflow">
+      <button class="prereq-tab active" type="button" aria-selected="true"><span class="prereq-tab-icon" aria-hidden="true">★</span><strong>Before You Start — Prerequisites</strong></button>
+      <div class="step-tabs" role="tablist" aria-label="differentialabundance workflow steps">
+        <button class="step-tab local" type="button" data-step="1"><span class="step-num">1</span><strong>Initial Project</strong></button>
+        <button class="step-tab local" type="button" data-step="2"><span class="step-num">2</span><strong>Validate Inputs</strong></button>
+        <button class="step-tab local" type="button" data-step="3"><span class="step-num">3</span><strong>Pipeline Configure</strong></button>
+        <button class="step-tab local" type="button" data-step="4"><span class="step-num">4</span><strong>Upload to Phoenix</strong></button>
+        <button class="step-tab hpc" type="button" data-step="5"><span class="step-num">5</span><strong>Preflight</strong></button>
+        <button class="step-tab hpc" type="button" data-step="6"><span class="step-num">6</span><strong>Run &amp; Monitor</strong></button>
+        <button class="step-tab local" type="button" data-step="7"><span class="step-num">7</span><strong>Download Results</strong></button>
+      </div>
+      <div class="sidebar-documents"><a href="documents.html">Documents</a><a href="faq.html">FAQ</a><a href="../combined-guide/index.html">← All guides</a></div>
+      <div class="sidebar-downloads"><h2>Versions</h2><dl class="version-block"><div><dt>Compatible nf-core/differentialabundance</dt><dd>1.5.0</dd></div><div><dt>Profile</dt><dd>rnaseq,singularity</dd></div><div><dt>HPC root</dt><dd>easy_differentialabundance_projects</dd></div></dl></div>
+    </section>
+    <section class="hands-lower"><section class="step-detail-card" aria-live="polite">
+      <article id="before-you-start" class="step-detail active" data-step-panel="prereq"><div class="step-title-row"><h2>Before You Start — Prerequisites</h2><span class="context-pill local-pill">Local</span></div><ul class="prereq-list"><li>Start after you have a clean matrix, sample metadata, and contrasts.</li><li>Use this for reproducible standard differential analysis; keep bespoke exploration in the downstream Workbench.</li><li>Read <a href="documents.html">Documents</a> before choosing profiles or gene sets.</li></ul></article>
+      <article class="step-detail" data-step-panel="1"><div class="step-title-row"><h2>Step 1 — Initial Project</h2><span class="context-pill local-pill">Local</span></div><pre data-shell="local">mkdir -p my_differentialabundance_project/{configs,input,logs}
+cp templates/differentialabundance_params.yaml my_differentialabundance_project/configs/
+cp templates/differentialabundance_samplesheet.csv my_differentialabundance_project/input/
+cp templates/differentialabundance_contrasts.yaml my_differentialabundance_project/input/
+cp templates/gene_counts_matrix.tsv my_differentialabundance_project/input/</pre></article>
+      <article class="step-detail" data-step-panel="2"><div class="step-title-row"><h2>Step 2 — Validate Inputs</h2><span class="context-pill local-pill">Local</span></div><pre data-shell="local">bash scripts/input_validate.sh input/differentialabundance_samplesheet.csv input/differentialabundance_contrasts.yaml input/gene_counts_matrix.tsv</pre></article>
+      <article class="step-detail" data-step-panel="3"><div class="step-title-row"><h2>Step 3 — Pipeline Configure</h2><span class="context-pill local-pill">Local</span></div><pre data-shell="local">study_type: "rnaseq"
+matrix: "input/gene_counts_matrix.tsv"
+gtf: "input/annotation/genes.gtf"
+outdir: "results/differentialabundance"</pre></article>
+      <article class="step-detail" data-step-panel="4"><div class="step-title-row"><h2>Step 4 — Upload to Phoenix</h2><span class="context-pill local-pill">Local</span></div><pre data-shell="local">rsync -avL my_differentialabundance_project/ your_username@p2-log-2.hpc.adelaide.edu.au:/hpcfs/users/your_username/easy_differentialabundance_projects/my_differentialabundance_project/</pre></article>
+      <article class="step-detail" data-step-panel="5"><div class="step-title-row"><h2>Step 5 — Preflight</h2><span class="context-pill hpc-pill">HPC</span></div><pre data-shell="hpc">cd /hpcfs/users/your_username/easy_differentialabundance_projects/my_differentialabundance_project
+module load Nextflow/25.10.2
+module load Apptainer/1.2.5-GCCcore-12.3.0
+nextflow pull nf-core/differentialabundance -r 1.5.0</pre></article>
+      <article class="step-detail" data-step-panel="6"><div class="step-title-row"><h2>Step 6 — Run &amp; Monitor</h2><span class="context-pill hpc-pill">HPC</span></div><pre data-shell="hpc">sbatch scripts/run.sh
+squeue -u your_username
+tail -f logs/differentialabundance_*.log</pre></article>
+      <article class="step-detail" data-step-panel="7"><div class="step-title-row"><h2>Step 7 — Download Results</h2><span class="context-pill local-pill">Local</span></div><pre data-shell="local">rsync -avL your_username@p2-log-2.hpc.adelaide.edu.au:/hpcfs/users/your_username/easy_differentialabundance_projects/my_differentialabundance_project/results/ downloaded_results/</pre></article>
+    </section></section>
+  </main>
+  <footer>Reproducible · Versioned · Plant-aware · Phoenix-ready</footer>
+  <script>
+    (() => {
+      const tabs = document.querySelectorAll('.step-tab');
+      const panels = document.querySelectorAll('.step-detail');
+      const prereq = document.querySelector('.prereq-tab');
+      const show = (step) => {
+        panels.forEach((panel) => panel.classList.toggle('active', panel.dataset.stepPanel === step));
+        tabs.forEach((tab) => tab.classList.toggle('active', tab.dataset.step === step));
+        prereq?.classList.toggle('active', step === 'prereq');
+      };
+      prereq?.addEventListener('click', () => show('prereq'));
+      tabs.forEach((tab) => tab.addEventListener('click', () => show(tab.dataset.step)));
+    })();
+  </script>
+</body>
+</html>

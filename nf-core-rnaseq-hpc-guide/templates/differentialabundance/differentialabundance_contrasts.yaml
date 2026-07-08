@@ -1,0 +1,5 @@
+contrasts:
+  - id: treatment_vs_control
+    variable: condition
+    reference: control
+    target: treatment

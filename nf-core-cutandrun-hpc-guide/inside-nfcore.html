@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inside nf-core - CUT&amp;Run HPC Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav" aria-label="Site navigation">
+    <a href="index.html">Home</a>
+    <a href="guide.html">Guide</a>
+    <a class="active" href="inside-nfcore.html">Inside nf-core</a>
+    <a href="faq.html">FAQ</a>
+  </nav>
+
+  <main class="text-page">
+    <section class="text-hero">
+      <h1>Inside nf-core/cutandrun</h1>
+      <p>A plain-language view of what the pipeline does after you give it FASTQ files and a samplesheet.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>FASTQ input</h2>
+      <h3>What it does</h3>
+      <p>The pipeline starts from FASTQ files. Each row in the samplesheet (<code>group,replicate,fastq_1,fastq_2,control</code>) tells nf-core/cutandrun which FASTQ files belong to each target or control sample, which replicate it is, and which group acts as its IgG control.</p>
+      <h3>What it produces</h3>
+      <p>This stage does not create final biological results. It validates input paths and prepares the files for the next steps.</p>
+      <h3>Why you should care</h3>
+      <p>If a FASTQ path, group name, replicate number, or control assignment is wrong, the pipeline may fail early or pair the wrong control with a target.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Raw read QC and trimming</h2>
+      <h3>What it does</h3>
+      <p>FastQC checks raw read quality, then Trim Galore removes adapters and low-quality read ends. Optional clip settings can trim a fixed number of bases for tagmentation-based libraries.</p>
+      <h3>What it produces</h3>
+      <p>FastQC reports per FASTQ file and trimmed FASTQ files with trimming reports.</p>
+      <h3>Why you should care</h3>
+      <p>Raw QC reveals poor quality reads, adapter contamination, or unusual library composition before the pipeline changes anything.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Alignment (target + spike-in)</h2>
+      <h3>What it does</h3>
+      <p>Bowtie2 aligns reads to the target genome and, separately, to the spike-in genome (E. coli K12 MG1655 by default). The spike-in alignment counts are used later for normalisation.</p>
+      <h3>What it produces</h3>
+      <p>Sorted, indexed BAM files for the target and spike-in alignments, plus alignment summaries.</p>
+      <h3>Why you should care</h3>
+      <p>This stage is the most compute-heavy. Building the Bowtie2 index for a large genome and aligning many libraries are where memory or walltime errors usually happen.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Filtering and duplicates</h2>
+      <h3>What it does</h3>
+      <p>Reads below a mapping-quality threshold are filtered, duplicates are marked (and removed for controls by default), and mitochondrial reads can be removed. These steps clean the signal before coverage and peak calling.</p>
+      <h3>What it produces</h3>
+      <p>Filtered, de-duplicated alignments and the metrics that feed the QC report.</p>
+      <h3>Why you should care</h3>
+      <p>Over- or under-filtering changes which fragments contribute to peaks; the defaults are sensible, but the metrics are worth checking.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Normalisation and coverage tracks</h2>
+      <h3>What it does</h3>
+      <p>Fragments are scaled using the chosen normalisation mode (spike-in by default, or CPM/RPKM/BPM/None), then converted to bigWig coverage tracks for browsing and heatmaps.</p>
+      <h3>What it produces</h3>
+      <p>Scale factors and per-sample bigWig tracks (plus BED fragment files).</p>
+      <h3>Why you should care</h3>
+      <p>Normalisation makes samples comparable. Spike-in normalisation depends on a consistent spike-in; if that is unreliable, CPM is a safer default.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Peak calling and consensus</h2>
+      <h3>What it does</h3>
+      <p>SEACR and/or MACS2 call enriched regions (peaks), using the IgG control where provided. Peaks are combined into per-group consensus sets across replicates.</p>
+      <h3>What it produces</h3>
+      <p>Per-sample peak BED files, consensus peaks per group, and peak-level QC such as FRiP scores.</p>
+      <h3>Why you should care</h3>
+      <p>These peaks are the primary biological result. The peak caller, the control, and the normalisation all shape them, so record the settings you used.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Reporting (deepTools, IGV, MultiQC)</h2>
+      <h3>What it does</h3>
+      <p>deepTools builds sample-correlation and TSS/peak heatmaps, an IGV session is generated for browsing tracks and peaks, and MultiQC collects every tool's metrics into one report.</p>
+      <h3>What it produces</h3>
+      <p>`multiqc_report.html`, deepTools heatmaps and QC plots, peak QC, and an IGV session file.</p>
+      <h3>Why you should care</h3>
+      <p>MultiQC and the deepTools plots are usually the first things to open after a run — they show whether enrichment, spike-in rates, and peak reproducibility look reasonable.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Pipeline metadata</h2>
+      <h3>What it does</h3>
+      <p>nf-core/cutandrun records the pipeline version, parameters, software versions, execution reports, timelines, and trace information.</p>
+      <h3>What it produces</h3>
+      <p>`pipeline_info/`, `software_versions.yml`, `params.json`, `execution_report.html`, `timeline.html`, and trace files.</p>
+      <h3>Why you should care</h3>
+      <p>Metadata makes the run auditable and reproducible. Keep these files with your final results so you can explain exactly how the analysis was produced.</p>
+    </section>
+  </main>
+
+  <footer>Reproducible · Secure · Resumable · Shareable</footer>
+</body>
+</html>

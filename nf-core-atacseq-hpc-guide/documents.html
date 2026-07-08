@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documents - ATAC-seq Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand">
+      <div class="nav-title">ATAC-seq Guide</div>
+      <div class="nav-subtitle">Reference notes for nf-core/atacseq on Phoenix.</div>
+    </div>
+    <div class="nav-links">
+      <a href="index.html#before-you-start">Workflow</a>
+      <a class="active" href="documents.html">Documents</a>
+      <a href="faq.html">FAQ</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav>
+
+  <main class="text-page">
+    <section class="text-hero">
+      <h1>Documents</h1>
+      <p>Pipeline facts, input formats, configuration notes, and QC checkpoints for plant ATAC-seq projects.</p>
+    </section>
+
+    <section class="content-card" id="nf-core-pipeline">
+      <h2>nf-core/atacseq v2.1.2</h2>
+      <p>nf-core/atacseq is for chromatin-accessibility assays. It turns ATAC-seq FASTQ files into filtered alignments, peaks, consensus peak sets, annotation, differential accessibility tables, and MultiQC/ataqv QC reports. This guide pins <code>2.1.2</code>.</p>
+      <div class="official-link-grid">
+        <a href="https://nf-co.re/atacseq/2.1.2/">Official page</a>
+        <a href="https://nf-co.re/atacseq/2.1.2/docs/usage/">Usage</a>
+        <a href="https://nf-co.re/atacseq/2.1.2/parameters/">Parameters</a>
+        <a href="https://nf-co.re/atacseq/2.1.2/docs/output/">Output</a>
+      </div>
+    </section>
+
+    <section class="content-card">
+      <h2>When to use this guide</h2>
+      <ul>
+        <li>Use it for ATAC-seq or similar transposase-accessibility data where the biological question is open chromatin.</li>
+        <li>Do not use it for protein-DNA binding assays. CUT&amp;Run, CUT&amp;Tag, and ChIP-seq have different controls, enrichment patterns, and peak interpretation.</li>
+        <li>For Tucker Lab plant genomes, expect to provide local FASTA and GTF files rather than relying on iGenomes.</li>
+      </ul>
+    </section>
+
+    <section class="content-card" id="samplesheet-format">
+      <h2>Samplesheet</h2>
+      <p>The standard samplesheet has four columns. <code>replicate</code> starts at 1. Multiple rows with the same <code>sample</code> and <code>replicate</code> are treated as technical replicates and merged by the pipeline.</p>
+      <pre>sample,fastq_1,fastq_2,replicate
+CONTROL,input/fastq/control_rep1_R1.fastq.gz,input/fastq/control_rep1_R2.fastq.gz,1
+CONTROL,input/fastq/control_rep2_R1.fastq.gz,input/fastq/control_rep2_R2.fastq.gz,2
+TREATMENT,input/fastq/treat_rep1_R1.fastq.gz,input/fastq/treat_rep1_R2.fastq.gz,1
+TREATMENT,input/fastq/treat_rep2_R1.fastq.gz,input/fastq/treat_rep2_R2.fastq.gz,2</pre>
+      <p>If the design includes controls for peak calling, add <code>control</code> and <code>control_replicate</code> columns and set <code>with_control: true</code> in the params file.</p>
+    </section>
+
+    <section class="content-card" id="params-file">
+      <h2>Params file</h2>
+      <p>Put pipeline parameters in <code>configs/atacseq_params.yaml</code> and submit through <code>-params-file</code>. Use <code>-c nextflow.config</code> only for infrastructure settings such as queues, executors, and resource overrides.</p>
+      <pre>input: "input/atacseq_samplesheet.csv"
+outdir: "results/atacseq"
+fasta: "input/reference/genome.fa"
+gtf: "input/annotation/genes.gtf"
+read_length: 150
+igenomes_ignore: true
+with_control: false
+save_reference: true</pre>
+      <p>Optional plant-specific additions include a genome-appropriate blacklist BED, chromosome size file, or mitochondrial/chloroplast chromosome naming decisions if those are needed for interpretation.</p>
+    </section>
+
+    <section class="content-card" id="phoenix-run">
+      <h2>Phoenix run pattern</h2>
+      <pre>export NXF_OPTS='-Xms1g -Xmx4g'
+nextflow pull nf-core/atacseq -r 2.1.2
+sbatch scripts/run.sh</pre>
+      <p>The bundled <code>scripts/run.sh</code> uses <code>-profile singularity</code>, pins the pipeline version, writes a timestamped log in <code>logs/</code>, and appends <code>-resume</code> unless you already supplied it.</p>
+    </section>
+
+    <section class="content-card" id="outputs-qc">
+      <h2>Outputs to check first</h2>
+      <ul>
+        <li><strong>MultiQC:</strong> raw read QC, trimming, mapping, duplication, filtering, and peak statistics.</li>
+        <li><strong>ataqv:</strong> ATAC-specific QC such as TSS enrichment and fragment-size structure.</li>
+        <li><strong>Peaks and consensus peaks:</strong> MACS2 peaks, annotated peaks, consensus peak sets, and featureCounts tables.</li>
+        <li><strong>Tracks:</strong> normalized bigWig files for IGV or genome-browser inspection.</li>
+      </ul>
+    </section>
+
+    <section class="content-card" id="plant-notes">
+      <h2>Plant-specific cautions</h2>
+      <ul>
+        <li>Check chloroplast and mitochondrial read fractions. High organellar signal can reduce useful nuclear accessibility signal.</li>
+        <li>Use genome annotations that match the FASTA exactly; chromosome naming mismatches break downstream annotation and browser viewing.</li>
+        <li>For non-model plants, confirm whether a blacklist is available. If not, document that decision rather than silently using a mismatched blacklist.</li>
+        <li>Interpret differential accessibility only after checking replicate clustering and peak quality; poor TSS enrichment or extreme duplication rates usually need upstream discussion.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>Reproducible &middot; Versioned &middot; Plant-aware &middot; Phoenix-ready</footer>
+</body>
+</html>

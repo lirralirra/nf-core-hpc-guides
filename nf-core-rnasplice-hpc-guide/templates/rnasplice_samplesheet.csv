@@ -1,0 +1,5 @@
+sample,fastq_1,fastq_2,strandedness,condition
+CONTROL_REP1,input/fastq/control_1_R1.fastq.gz,input/fastq/control_1_R2.fastq.gz,forward,control
+CONTROL_REP2,input/fastq/control_2_R1.fastq.gz,input/fastq/control_2_R2.fastq.gz,forward,control
+TREATMENT_REP1,input/fastq/treat_1_R1.fastq.gz,input/fastq/treat_1_R2.fastq.gz,forward,treatment
+TREATMENT_REP2,input/fastq/treat_2_R1.fastq.gz,input/fastq/treat_2_R2.fastq.gz,forward,treatment

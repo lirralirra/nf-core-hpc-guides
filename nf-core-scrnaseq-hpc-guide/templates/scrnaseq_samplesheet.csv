@@ -1,0 +1,4 @@
+sample,fastq_1,fastq_2,expected_cells
+SAMPLE1,input/fastq/sample1_R1.fastq.gz,input/fastq/sample1_R2.fastq.gz,8000
+SAMPLE1,input/fastq/sample1_lane2_R1.fastq.gz,input/fastq/sample1_lane2_R2.fastq.gz,8000
+SAMPLE2,input/fastq/sample2_R1.fastq.gz,input/fastq/sample2_R2.fastq.gz,8000

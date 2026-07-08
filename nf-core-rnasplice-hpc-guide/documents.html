@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documents - rnasplice Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand"><div class="nav-title">rnasplice Guide</div><div class="nav-subtitle">Reference notes for nf-core/rnasplice on Phoenix.</div></div>
+    <div class="nav-links"><a href="index.html#before-you-start">Workflow</a><a class="active" href="documents.html">Documents</a><a href="faq.html">FAQ</a><a href="../combined-guide/index.html">← All guides</a></div>
+  </nav>
+  <main class="text-page">
+    <section class="text-hero"><h1>Documents</h1><p>Alternative splicing scope, inputs, contrasts, outputs, and plant-specific cautions.</p></section>
+    <section class="content-card"><h2>nf-core/rnasplice v1.0.4</h2><p>nf-core/rnasplice is for alternative splicing analysis of RNA-seq data from organisms with a reference genome and annotation. It supports exon usage, transcript usage, and event-based splicing routes.</p><div class="official-link-grid"><a href="https://nf-co.re/rnasplice/1.0.4/">Official page</a><a href="https://nf-co.re/rnasplice/1.0.4/docs/usage/">Usage</a><a href="https://nf-co.re/rnasplice/1.0.4/parameters/">Parameters</a><a href="https://nf-co.re/rnasplice/1.0.4/docs/output/">Output</a></div></section>
+    <section class="content-card"><h2>Samplesheet</h2><pre>sample,fastq_1,fastq_2,strandedness,condition
+CONTROL_REP1,input/fastq/control_1_R1.fastq.gz,input/fastq/control_1_R2.fastq.gz,forward,control
+TREATMENT_REP1,input/fastq/treat_1_R1.fastq.gz,input/fastq/treat_1_R2.fastq.gz,forward,treatment</pre><p>Rows with the same sample ID are technical replicates. Conditions must match the contrastsheet.</p></section>
+    <section class="content-card"><h2>Contrasts</h2><pre>contrast,treatment,control
+treatment_vs_control,treatment,control</pre></section>
+    <section class="content-card"><h2>Plant cautions</h2><ul><li>Splicing calls are annotation-sensitive; weak transcript models can create misleading events.</li><li>Use the same FASTA/GTF family as the main RNA-seq run.</li><li>Inspect high-value splice events in a genome browser before final interpretation.</li></ul></section>
+  </main>
+  <footer>Reproducible &middot; Versioned &middot; Plant-aware &middot; Phoenix-ready</footer>
+</body>
+</html>

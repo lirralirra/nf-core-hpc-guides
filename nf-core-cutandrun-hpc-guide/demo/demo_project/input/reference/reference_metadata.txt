@@ -1,0 +1,21 @@
+Reference metadata
+==================
+
+Project: demo_project
+Species: demo
+Genome build:
+Genome FASTA: input/reference/genome.fa
+Annotation file (GTF): input/annotation/genes.gtf
+Annotation source format: GTF/GFF3 (cutandrun needs GTF; convert GFF3 with gffread -T)
+Spike-in genome: E. coli K12 MG1655
+Spike-in FASTA: input/spikein/ecoli_K12_MG1655.fa
+Blacklist BED (optional):
+Source URL:
+Download date:
+Checksum FASTA:
+Checksum annotation:
+Checksum spike-in:
+Index strategy:
+Local reference path:
+HPC reference path:
+Notes:

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FAQ - smRNA-seq Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand">
+      <div class="nav-title">smRNA-seq Guide</div>
+      <div class="nav-subtitle">Practical small RNA sequencing notes for Phoenix.</div>
+    </div>
+    <div class="nav-links">
+      <a href="index.html#before-you-start">Workflow</a>
+      <a href="documents.html">Documents</a>
+      <a class="active" href="faq.html">FAQ</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav>
+
+  <main class="text-page">
+    <section class="text-hero">
+      <h1>FAQ</h1>
+      <p>Short answers for protocol profiles, plant small RNAs, and downstream boundaries.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Why does the run script require a protocol?</h2>
+      <p>nf-core/smrnaseq expects a real-data protocol profile such as <code>illumina</code>, <code>nextflex</code>, <code>qiaseq</code>, or <code>cats</code>. This controls protocol-specific adapter and preprocessing behavior.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Is this enough for plant phasiRNA analysis?</h2>
+      <p>No. Treat nf-core/smrnaseq as the reproducible QC and first-pass quantification layer. phasiRNA, tasiRNA, TE-siRNA, and RdDM locus analysis usually need specialist downstream tools or custom scripts.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>What read length patterns should I inspect?</h2>
+      <p>Check the 21 nt, 22 nt, and 24 nt peaks, plus any adapter or size-selection artifacts. These patterns often separate miRNA-like, siRNA-like, and RdDM-related signals in plant data.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Do I need a genome?</h2>
+      <p>For pure miRNA/isomiR analysis against curated databases, a genome may be less central. For plant siRNA, phasiRNA, transposon, or methylation-linked questions, a matching genome build is essential.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Can I compare outputs directly with methylseq?</h2>
+      <p>Yes, but only after choosing compatible coordinates, windows, and reference builds. Keep the nf-core run focused; do locus-level integration downstream.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Why leave database fields blank in the template?</h2>
+      <p>Plant databases and annotations vary by species and project. A blank template forces the user to choose the correct genome/species/database instead of inheriting a human-centric default.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Why are some folders empty before the run?</h2>
+      <p>The template only creates folders that you fill manually, such as <code>configs/</code>, <code>input/fastq/</code>, and <code>logs/</code>. Do not pre-build the nf-core output layout. Nextflow creates <code>results/</code>, <code>work/</code>, and pipeline-specific subfolders during the run.</p>
+    </section>
+  </main>
+
+  <footer>Reproducible &middot; Versioned &middot; Plant-aware &middot; Phoenix-ready</footer>
+</body>
+</html>

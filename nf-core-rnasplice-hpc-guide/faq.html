@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FAQ - rnasplice Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand"><div class="nav-title">rnasplice Guide</div><div class="nav-subtitle">Practical alternative-splicing notes for Phoenix.</div></div>
+    <div class="nav-links"><a href="index.html#before-you-start">Workflow</a><a href="documents.html">Documents</a><a class="active" href="faq.html">FAQ</a><a href="../combined-guide/index.html">← All guides</a></div>
+  </nav>
+  <main class="text-page">
+    <section class="text-hero"><h1>FAQ</h1><p>Short answers for splicing project setup and interpretation.</p></section>
+    <section class="content-card"><h2>Is rnasplice a replacement for RNA-seq?</h2><p>No. Run the main RNA-seq workflow for expression quantification. Use rnasplice when the biological question is alternative splicing.</p></section>
+    <section class="content-card"><h2>What input source should I use?</h2><p>Start with FASTQ when you need the full workflow and consistent references. Reusing BAM or Salmon outputs can work only when the reference and annotation match exactly.</p></section>
+    <section class="content-card"><h2>How many replicates do I need?</h2><p>Use a clear replicated contrast. Splicing methods are sensitive to noise and annotation quality, so weak designs should not be rescued by extra software.</p></section>
+    <section class="content-card"><h2>Why are some folders empty before the run?</h2><p>The template only creates folders you fill manually. Nextflow creates <code>results/</code>, <code>work/</code>, and pipeline-specific subfolders during the run.</p></section>
+  </main>
+  <footer>Reproducible &middot; Versioned &middot; Plant-aware &middot; Phoenix-ready</footer>
+</body>
+</html>
