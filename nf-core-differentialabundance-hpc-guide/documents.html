@@ -2,10 +2,21 @@
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Documents - differentialabundance Guide</title><link rel="stylesheet" href="style.css"></head>
 <body>
-  <nav class="site-nav product-nav" aria-label="Site navigation"><div class="nav-brand"><div class="nav-title">differentialabundance Guide</div><div class="nav-subtitle">Reference notes for nf-core/differentialabundance on Phoenix.</div></div><div class="nav-links"><a href="index.html#before-you-start">Workflow</a><a class="active" href="documents.html">Documents</a><a href="faq.html">FAQ</a><a href="../combined-guide/index.html">← All guides</a></div></nav>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand"><div class="nav-title">differentialabundance Guide</div><div class="nav-subtitle">Reproducible matrix-based differential analysis and reporting.</div></div>
+    <div class="nav-links">
+      <a href="index.html#before-you-start">Workflow</a>
+      <a href="guide.html">Guide</a>
+      <a href="hands-on.html">Hands-on</a>
+      <a href="inside-nfcore.html">Inside nf-core</a>
+      <a class="active" href="documents.html">Documents</a>
+      <a href="faq.html">FAQ</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav>
   <main class="text-page">
     <section class="text-hero"><h1>Documents</h1><p>Matrix inputs, contrasts, profiles, outputs, and the boundary with exploratory workbench analysis.</p></section>
-    <section class="content-card"><h2>nf-core/differentialabundance v1.5.0</h2><p>nf-core/differentialabundance analyses feature-by-sample matrices and compares groups of observations to generate differential statistics, reports, optional gene set analysis, and optional Shiny-based exploration.</p><div class="official-link-grid"><a href="https://nf-co.re/differentialabundance/1.5.0/">Official page</a><a href="https://nf-co.re/differentialabundance/1.5.0/docs/usage/">Usage</a><a href="https://nf-co.re/differentialabundance/1.5.0/parameters/">Parameters</a><a href="https://nf-co.re/differentialabundance/1.5.0/docs/output/">Output</a></div></section>
+    <section class="content-card"><h2>nf-core/differentialabundance v2.0.0</h2><p>nf-core/differentialabundance analyses feature-by-sample matrices and compares groups of observations to generate differential statistics, reports, optional gene set analysis, and optional Shiny-based exploration.</p><div class="official-link-grid"><a href="https://nf-co.re/differentialabundance/2.0.0/">Official page</a><a href="https://nf-co.re/differentialabundance/2.0.0/docs/usage/">Usage</a><a href="https://nf-co.re/differentialabundance/2.0.0/parameters/">Parameters</a><a href="https://nf-co.re/differentialabundance/2.0.0/docs/output/">Output</a></div></section>
     <section class="content-card"><h2>Required input shape</h2><pre>sample,condition,batch
 CONTROL_REP1,control,A
 TREATMENT_REP1,treatment,A</pre><pre>gene_id	CONTROL_REP1	TREATMENT_REP1

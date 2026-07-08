@@ -10,7 +10,7 @@
 # #SBATCH --mail-user=you@adelaide.edu.au
 set -euo pipefail
 
-PIPELINE_VERSION="${PIPELINE_VERSION:-1.5.0}"
+PIPELINE_VERSION="${PIPELINE_VERSION:-2.0.0}"
 ANALYSIS_PROFILE="${ANALYSIS_PROFILE:-rnaseq}"
 CONTAINER_PROFILE="${CONTAINER_PROFILE:-singularity}"
 PARAMS_FILE="${PARAMS_FILE:-configs/differentialabundance_params.yaml}"
@@ -22,9 +22,9 @@ mkdir -p logs "$CACHE_DIR"
 
 # Phoenix HPC environment. Adjust module versions if Phoenix changes them.
 # Compute nodes may have restricted internet, so pre-pull once on a login node:
-#   nextflow pull nf-core/differentialabundance -r 1.5.0
+#   nextflow pull nf-core/differentialabundance -r 2.0.0
 module purge 2> /dev/null || true
-module load Nextflow/25.10.2 2> /dev/null || true
+module load Nextflow/25.10.4 2> /dev/null || true
 module load Apptainer/1.2.5-GCCcore-12.3.0 2> /dev/null || true
 
 export NXF_OPTS="${NXF_OPTS:--Xms1g -Xmx4g}"

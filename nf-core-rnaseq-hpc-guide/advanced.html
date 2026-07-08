@@ -165,7 +165,7 @@ treatment_vs_control,treatment,control</pre>
 
     <section class="content-card" id="differentialabundance">
       <h2>nf-core/differentialabundance</h2>
-      <p><strong>This guide targets nf-core/differentialabundance v1.5.0.</strong> Pin runs with <code>nextflow run nf-core/differentialabundance -r 1.5.0</code>. The pipeline analyses feature-by-sample abundance matrices, including RNA-seq count matrices, and generates differential statistics plus reporting outputs.</p>
+      <p><strong>This guide targets nf-core/differentialabundance v2.0.0.</strong> Pin runs with <code>nextflow run nf-core/differentialabundance -r 2.0.0</code>. The pipeline analyses feature-by-sample abundance matrices, including RNA-seq count matrices, and generates differential statistics plus reporting outputs.</p>
       <p><a href="../nf-core-differentialabundance-hpc-guide/index.html#before-you-start">Open the standalone differentialabundance HPC guide</a>.</p>
 
       <div class="decision-strip">
@@ -209,7 +209,7 @@ GeneB	44	51	20	18</pre>
       <h3>Phoenix command pattern</h3>
       <p>Use profile names to choose the analysis method. Do not override <code>--differential_method</code> manually when an analysis profile already sets it.</p>
       <pre>nextflow run nf-core/differentialabundance \
-  -r 1.5.0 \
+  -r 2.0.0 \
   -profile rnaseq,singularity \
   --input input/differentialabundance_samplesheet.csv \
   --contrasts input/differentialabundance_contrasts.yaml \
@@ -233,9 +233,9 @@ GeneB	44	51	20	18</pre>
       </ul>
 
       <div class="official-link-grid" aria-label="Official differentialabundance references">
-        <a href="https://nf-co.re/differentialabundance/1.5.0/">Official nf-core/differentialabundance page</a>
-        <a href="https://nf-co.re/differentialabundance/1.5.0/parameters/">Parameters</a>
-        <a href="https://nf-co.re/differentialabundance/1.5.0/docs/output/">Output documentation</a>
+        <a href="https://nf-co.re/differentialabundance/2.0.0/">Official nf-core/differentialabundance page</a>
+        <a href="https://nf-co.re/differentialabundance/2.0.0/parameters/">Parameters</a>
+        <a href="https://nf-co.re/differentialabundance/2.0.0/docs/output/">Output documentation</a>
         <a href="https://github.com/nf-core/differentialabundance">GitHub repository</a>
       </div>
     </section>
