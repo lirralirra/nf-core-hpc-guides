@@ -233,9 +233,22 @@
     }
 
     .t-smrna .detail p {
-      max-width: none;
-      white-space: nowrap;
-      font-size: clamp(.72rem, .78vw, .9rem);
+      max-width: 30ch;
+      white-space: normal;
+      font-size: clamp(.68rem, .72vw, .84rem);
+      line-height: 1.25;
+    }
+
+    .t-smrna .title {
+      font-size: clamp(1.18rem, 2.05vw, 2.7rem);
+    }
+
+    .t-smrna .detail {
+      transition-duration: 300ms;
+    }
+
+    .t-smrna .chips {
+      margin-top: 8px;
     }
 
     .t-rna .detail p {
@@ -420,7 +433,7 @@
 
     .grid:has(.t-smrna:hover),
     .grid:has(.t-smrna:focus-visible) {
-      grid-template-columns: 1.34fr .5fr .82fr 1.08fr .46fr 1.22fr .66fr .58fr 1.16fr .5fr 1.16fr 1.4fr .72fr;
+      grid-template-columns: 1.3fr .48fr .78fr 1.02fr .44fr 1.18fr .62fr .56fr 1.12fr .48fr 1.28fr 1.54fr .88fr;
       grid-template-rows: .66fr 1.24fr .52fr 1.12fr .66fr 1.18fr .48fr 1fr .7fr;
     }
 

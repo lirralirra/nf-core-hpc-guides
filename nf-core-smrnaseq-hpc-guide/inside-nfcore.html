@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inside nf-core/smrnaseq - smRNA-seq HPC Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand"><div class="nav-title">smRNA-seq Guide</div><div class="nav-subtitle">Small-RNA preprocessing and first-pass quantification with plant-aware boundaries.</div></div>
+    <div class="nav-links">
+      <a href="index.html#before-you-start">Workflow</a>
+      <a href="guide.html">Guide</a>
+      <a href="hands-on.html">Hands-on</a>
+      <a class="active" href="inside-nfcore.html">Inside nf-core</a>
+      <a href="documents.html">Documents</a>
+      <a href="faq.html">FAQ</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav>
+  <main class="text-page">
+    <section class="text-hero"><h1>Inside nf-core/smrnaseq</h1><p>Understand what the workflow automates and which biological decisions remain with the analyst.</p></section>
+    <section class="content-card"><h2>Pipeline identity</h2><p>This guide pins <code>nf-core/smrnaseq 2.4.1</code>. Containers and DSL2 modules make execution reproducible, but do not replace experimental metadata or analyst review.</p></section>
+    <section class="content-card"><h2>Preprocessing is biology-aware</h2><p>Small-RNA reads are often mostly insert plus adapter. Incorrect adapter or UMI handling can erase the signal or create artificial sequences before alignment begins.</p></section>
+    <section class="content-card"><h2>Quantification routes</h2><p>The workflow performs QC, trimming, optional UMI handling, contamination filtering, miRNA QC/quantification, optional genome quantification, optional novel-miRNA analysis, and MultiQC reporting.</p></section>
+    <section class="content-card"><h2>Plant boundary</h2><p>A 21-, 22-, or 24-nt read is not automatically a biological class. Locus context, strand pattern, precursor structure, genomic repetitiveness, and experimental design remain downstream responsibilities.</p></section>
+    <section class="content-card"><h2>QC evidence</h2><p>Inspect pre/post-trim length profiles, adapter content, retained fractions, duplication, contamination, genome/miRNA mapping, sample concordance, and unexpected size peaks.</p></section>
+    <section class="content-card"><h2>Provenance boundary</h2><p>nf-core records software and execution metadata. The lab must also preserve sample identity, protocol, reference/database releases, biological contrasts, QC warnings, and the acceptance decision.</p></section>
+  </main>
+  <footer>Reproducible · Versioned · Plant-aware · Phoenix-ready</footer>
+</body>
+</html>
