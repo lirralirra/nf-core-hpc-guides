@@ -57,7 +57,10 @@ for guide in "${GUIDES[@]}"; do
   fi
 done
 
-if find "$ROOT" -name '._*' -print -quit | grep -q .; then
+if find "$ROOT" \
+    -path "$ROOT/.git" -prune -o \
+    -path "$ROOT/.worktrees" -prune -o \
+    -name '._*' -print -quit | grep -q .; then
   printf 'FOUND AppleDouble files\n' >&2
   fail=1
 fi
