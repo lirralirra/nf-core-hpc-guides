@@ -3,14 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ATAC-seq Guide</title>
+  <title>ATAC-seq HPC Guide</title>
   <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </head>
 <body>
+  <div class="intro-overlay" id="introOverlay" aria-hidden="true">
+    <button class="intro-skip" type="button" aria-label="Skip intro">×</button>
+    <div class="intro-scene" role="button" tabindex="0" aria-label="Start">
+      <div class="intro-copy">
+        <h1>ATAC-seq HPC Guide</h1>
+        <p>A beginner-friendly step-by-step guide for running nf-core/atacseq on Phoenix</p>
+        <button class="intro-start" id="introStart" type="button" aria-label="Start">Start</button>
+      </div>
+    </div>
+  </div>
+
   <nav class="site-nav product-nav" aria-label="Site navigation">
     <div class="nav-brand">
-      <div class="nav-title">ATAC-seq Guide</div>
-      <div class="nav-subtitle">From FASTQ to open-chromatin peaks, coverage tracks, consensus peak matrix, and ATAC-specific QC on Phoenix.</div>
+      <div class="nav-title">ATAC-seq HPC Guide</div>
+      <div class="nav-subtitle">Chromatin accessibility, open regulatory regions, motif enrichment, and ATAC-specific QC on Phoenix.</div>
     </div>
     <div class="nav-links">
       <a class="active" href="index.html#before-you-start">Workflow</a>
@@ -25,12 +37,9 @@
 
   <main class="hands-page">
     <section class="workflow-panel compact-workflow" aria-label="Interactive workflow">
-      <button class="prereq-tab active" type="button" aria-selected="true">
-        <span class="prereq-tab-icon" aria-hidden="true">★</span>
-        <strong>Before You Start — Prerequisites</strong>
-      </button>
+      <button class="prereq-tab active" type="button" aria-selected="true"><span class="prereq-tab-icon" aria-hidden="true">★</span><strong>Before You Start — Prerequisites</strong></button>
       <div class="step-tabs" role="tablist" aria-label="ATAC-seq workflow steps">
-        <button class="step-tab local" type="button" data-step="1"><span class="step-num">1</span><strong>Initial Project</strong></button>
+        <button class="step-tab local" type="button" data-step="1" aria-selected="false"><span class="step-num">1</span><strong>Initial Project</strong></button>
         <button class="step-tab local" type="button" data-step="2"><span class="step-num">2</span><strong>Validate Inputs</strong></button>
         <button class="step-tab local" type="button" data-step="3"><span class="step-num">3</span><strong>Pipeline Configure</strong></button>
         <button class="step-tab local" type="button" data-step="4"><span class="step-num">4</span><strong>Upload to Phoenix</strong></button>
@@ -38,118 +47,71 @@
         <button class="step-tab hpc" type="button" data-step="6"><span class="step-num">6</span><strong>Run &amp; Monitor</strong></button>
         <button class="step-tab local" type="button" data-step="7"><span class="step-num">7</span><strong>Download Results</strong></button>
       </div>
-      <div class="sidebar-documents" aria-label="Documentation">
-        <a href="guide.html">Guide</a>
-        <a href="hands-on.html">Hands-on</a>
-        <a href="inside-nfcore.html">Inside nf-core</a>
-        <a href="documents.html">Documents</a>
-        <a href="faq.html">FAQ</a>
-        <a href="../combined-guide/index.html">← All guides</a>
-      </div>
+      <div class="sidebar-documents" aria-label="Documentation"><a href="documents.html">Documents</a><a href="faq.html">FAQ</a><a href="../combined-guide/index.html">← All guides</a></div>
       <div class="sidebar-downloads" aria-label="Version information">
         <h2>Versions</h2>
-        <dl class="version-block">
+        <dl class="version-block" aria-label="Version information">
           <div><dt>Guide Version</dt><dd>v1.0.0</dd></div>
           <div><dt>Template Version</dt><dd>v1.0.0</dd></div>
           <div><dt>Compatible nf-core/atacseq</dt><dd>2.1.2</dd></div>
-          <div><dt>Last Updated</dt><dd>2026-07-08</dd></div>
+          <div><dt>Last Updated</dt><dd>2026-07-09</dd></div>
         </dl>
       </div>
     </section>
 
-    <section class="hands-lower">
-      <section class="step-detail-card" aria-live="polite">
-        <article id="before-you-start" class="step-detail active" data-step-panel="prereq">
-          <div class="step-title-row"><h2>Before You Start — Prerequisites</h2><span class="context-pill local-pill">Local</span></div>
-          <p class="step-purpose">Confirm that ATAC-seq is the right assay and that the biological design is ready before preparing files.</p>
-          <ul>
-            <li>Use this guide for bulk ATAC-seq chromatin accessibility, not CUT&Run/CUT&Tag binding data.</li>
-            <li>Confirm Phoenix access, a bash-style terminal, and local FASTQ paths.</li>
-            <li>Prepare a plant genome FASTA and GTF from the same annotation release.</li>
-            <li>Decide whether controls are part of the peak-calling design; controls change the samplesheet columns and require <code>with_control: true</code>.</li>
-            <li>Read the input format notes in <a href="documents.html#nf-core-pipeline">Documents</a>.</li>
-          </ul>
-        </article>
+    <section class="hands-lower"><section class="step-detail-card" aria-live="polite">
+      <article id="before-you-start" class="step-detail active" data-step-panel="prereq">
+        <div class="step-title-row"><h2>Before You Start — Prerequisites</h2><span class="context-pill local-pill">Local</span></div>
+        <p class="step-purpose">Set these up once before working through the steps below.</p>
+        <ul class="prereq-list">
+          <li>Confirm you have Phoenix access from Adelaide Uni: <a href="https://staff.adelaide.edu.au/research-and-innovation/access-research-infrastructure/hpc-and-digital-infrastructure/phoenix-hpc/" target="_blank" rel="noopener">Request Phoenix Access</a>.
+            <div class="simple-path-box"><div class="simple-path-row"><label for="hpcUser"><strong>Phoenix username</strong></label><input id="hpcUser" type="text" autocomplete="off" placeholder="a1234567"><label for="hpcHost"><strong>Phoenix login host</strong></label><select id="hpcHost"><option value="p2-log-1.hpc.adelaide.edu.au">p2-log-1.hpc.adelaide.edu.au</option><option value="p2-log-2.hpc.adelaide.edu.au" selected>p2-log-2.hpc.adelaide.edu.au</option></select></div></div>
+          </li>
+          <li>Use a local bash-style terminal for all local commands.</li>
+          <li><strong>Basic terminal (linux) skills.</strong> For this workflow, you only need <code>cd</code>, <code>scripts/make_samplesheet.sh</code>, <code>scripts/input_validate.sh</code>, and <code>sbatch scripts/run.sh</code>.</li>
+            <li>Use this guide for bulk ATAC-seq chromatin accessibility, not CUT&RUN/CUT&Tag binding data.</li>
+            <li>Prepare paired-end FASTQ files, plant genome FASTA, matched GTF, read length, and control design if controls are used.</li>
+          <li>Read <a href="documents.html#nf-core-pipeline">Documents</a> before choosing advanced parameters.</li>
+        </ul>
+      </article>
 
-        <article class="step-detail" data-step-panel="1">
-          <div class="step-title-row"><h2>Step 1 — Initial Project</h2><span class="context-pill local-pill">Local</span></div>
-          <p class="step-purpose">Create only the folders you fill or write logs to; Nextflow will create <code>results/</code> and <code>work/</code> during the run.</p>
-          <pre data-shell="local">mkdir -p my_atacseq_project/{configs,input/fastq,input/reference,input/annotation,logs}
-cp templates/atacseq_params.yaml my_atacseq_project/configs/
-cp templates/atacseq_samplesheet.csv my_atacseq_project/input/</pre>
-          <ul>
-            <li>Keep FASTQ files under <code>input/fastq/</code>.</li>
-            <li>Keep reference FASTA and GTF under <code>input/reference/</code> and <code>input/annotation/</code>.</li>
-            <li>Record read length from the sequencing run; nf-core/atacseq requires it.</li>
-          </ul>
-        </article>
+      <article class="step-detail" data-step-panel="1">
+        <div class="step-title-row"><h2>Step 1 — Initial Project</h2><span class="context-pill local-pill">Local</span></div>
+        <p class="step-purpose">Download a ready-to-use template, confirm Phoenix access, and record the local folder path before preparing inputs.</p>
+        <div class="action-notes-grid has-structure"><div class="action-stack"><div class="action-block"><p><strong>What You Do:</strong></p><ol>
+          <li>Enter your project details (optional):
+            <div class="simple-path-box"><div class="project-meta-grid"><label for="projectName"><strong>Project name</strong></label><label for="projectOwner"><strong>Project owner</strong></label><input id="projectName" type="text" autocomplete="off" placeholder="MY_ATACSEQ_PROJECT_202607"><input id="projectOwner" type="text" autocomplete="off" placeholder="Your name"><div class="field-label-row wide"><label for="projectDescription"><strong>Project description</strong></label><details class="info-popover"><summary aria-label="Project metadata help">i</summary><p>Identification only &mdash; written to <code>configs/configure.yaml</code> and <code>PROJECT_INFO.md</code>; it does not change biological results.</p></details></div><textarea class="wide" id="projectDescription" autocomplete="off" placeholder="Describe this chromatin accessibility / ATAC-seq study"></textarea></div></div>
+          </li>
+          <li>Download data package:<div class="step-download-row"><a id="dlTemplate" class="demo-button" href="demo/template_project_v1.0.0.zip" download="template_project_v1.0.0.zip"><span class="dl-title">Download Template v1.0.0</span><span class="dl-sub">Empty ATAC-seq project for your own data</span></a></div></li>
+          <li>Or try the demo:<div class="step-download-row"><a id="dlDemo" class="demo-button" href="demo/demo_project_v1.0.0.zip" download="demo_project_v1.0.0.zip"><span class="dl-title">Download Demo Project v1.0.0</span><span class="dl-sub">Small example to try the workflow</span></a></div></li>
+          <li>Unzip the project on your local computer, check the folder structure, and put the folder path below.<div class="simple-path-box"><label for="localPath"><strong>Local working folder</strong></label><input id="localPath" type="text" autocomplete="off" placeholder="/Users/yourname/atacseq_projects/MY_ATACSEQ_PROJECT_202607"><p>Leave blank to use the Project name as the folder name. If you type a path here, local commands and the Phoenix project folder will use this path instead.</p></div></li>
+        </ol></div></div>
+        <div class="pipeline-side"><details class="notes-block template-structure-block"><summary>Template structure</summary><div class="tree-legend" aria-label="Template structure legend"><span><i class="source-dot source-template"></i>In the template</span><span><i class="source-dot source-user"></i>You provide</span><span><i class="source-dot source-script"></i>Script generated</span><span><i class="source-dot source-pipeline"></i>run.sh output</span></div><pre class="structure-tree"><span>project_root/</span><span class="tree-group">├── input/</span><span>│   ├── <b class="source-tag user" title="Load in project input files">fastq/ reference/ annotation/</b></span><span>│   └── <b class="source-tag template">atacseq_samplesheet.csv</b></span><span class="tree-group">├── configs/</span><span>│   ├── <b class="source-tag script">configure.yaml</b></span><span>│   └── <b class="source-tag template">atacseq_params.yaml</b></span><span class="tree-group">├── <b class="source-tag template">scripts/</b></span><span>│   ├── <b class="source-tag template">make_samplesheet.sh</b></span><span>│   ├── <b class="source-tag template">input_validate.sh</b></span><span>│   ├── <b class="source-tag template">configure.sh</b></span><span>│   ├── <b class="source-tag template">upload_to_hpc.sh</b></span><span>│   ├── <b class="source-tag template">smoke_run.sh</b></span><span>│   ├── <b class="source-tag template">one_sample_run.sh</b></span><span>│   ├── <b class="source-tag template">run.sh</b></span><span>│   ├── <b class="source-tag template">monitor_run.sh</b></span><span>│   ├── <b class="source-tag template">download_results.sh</b></span><span>│   └── <b class="source-tag template">make_report.R</b></span><span class="tree-group">├── reports/</span><span class="tree-group">├── checks/</span><span class="tree-group">├── logs/</span><span class="tree-group">├── results/</span><span class="tree-group">├── work/</span><span class="tree-group">├── nextflow.config</span><span class="tree-group">├── README.md</span><span class="tree-group">└── PROJECT_INFO.md</span></pre></details></div></div>
+        <p class="step-tip"><strong>Tips:</strong> this project runs in two places &mdash; on your local computer and on Phoenix. Green command boxes are local; purple command boxes are Phoenix/HPC.</p>
+      </article>
 
-        <article class="step-detail" data-step-panel="2">
-          <div class="step-title-row"><h2>Step 2 — Validate Inputs</h2><span class="context-pill local-pill">Local</span></div>
-          <p class="step-purpose">Catch filename, samplesheet, and replicate mistakes before uploading to Phoenix.</p>
-          <pre data-shell="local">bash scripts/input_validate.sh input/atacseq_samplesheet.csv</pre>
-          <ul>
-            <li>Header must be <code>sample,fastq_1,fastq_2,replicate</code>, optionally followed by <code>control,control_replicate</code>.</li>
-            <li>Biological replicates use replicate numbers starting at 1.</li>
-            <li>Rows with the same sample and replicate are technical repeated runs and will be merged by the pipeline.</li>
-          </ul>
-        </article>
+      <article class="step-detail" data-step-panel="2"><div class="step-title-row"><h2>Step 2 — Validate Inputs</h2><span class="context-pill local-pill">Local</span></div><p class="step-purpose">Place paired-end ATAC-seq FASTQ files and reference files in the project, generate the samplesheet, then validate replicate and control columns.</p><div class="action-notes-grid"><div class="action-block"><p><strong>What You Do:</strong></p><ol><li>Add paired FASTQ files under <code>input/fastq/</code>, reference FASTA under <code>input/reference/</code>, and GTF under <code>input/annotation/</code>.</li><li>Generate or prepare the samplesheet / metadata:<pre data-shell="local">bash scripts/make_samplesheet.sh</pre></li><li>Open <code>input/atacseq_samplesheet.csv</code> and confirm the design.</li><li>Validate inputs:<pre data-shell="local">bash scripts/input_validate.sh</pre></li></ol></div><details class="notes-block pipeline-does-block"><summary>What the scripts check</summary><ul>                <li>Header is <code>sample,fastq_1,fastq_2,replicate</code>, with optional <code>control,control_replicate</code>.</li>
+                <li>Replicate numbers start at 1; controls must be confirmed manually before running with <code>with_control: true</code>.</li>
+</ul></details></div></article>
 
-        <article class="step-detail" data-step-panel="3">
-          <div class="step-title-row"><h2>Step 3 — Pipeline Configure</h2><span class="context-pill local-pill">Local</span></div>
-          <p class="step-purpose">Put biological parameters in <code>configs/atacseq_params.yaml</code>; keep resource and SLURM settings in Nextflow config.</p>
-          <pre data-shell="local">input: "input/atacseq_samplesheet.csv"
-outdir: "results/atacseq"
-fasta: "input/reference/genome.fa"
-gtf: "input/annotation/genes.gtf"
+      <article class="step-detail" data-step-panel="3"><div class="step-title-row"><h2>Step 3 — Pipeline Configure</h2><span class="context-pill local-pill">Local</span></div><p class="step-purpose">Set read length, local FASTA/GTF paths, and whether controls are part of peak calling.</p><div class="action-notes-grid"><div class="action-block"><p><strong>What You Do:</strong></p><ol><li>Confirm <code>read_length</code>, <code>fasta</code>, <code>gtf</code>, and <code>with_control</code>.</li><li>Run:<pre data-shell="local">bash scripts/configure.sh</pre></li><li>Review <code>configs/atacseq_params.yaml</code> before uploading.</li></ol></div><details class="notes-block pipeline-does-block"><summary>Configuration file</summary><pre>pipeline_name: "nf-core/atacseq"
+pipeline_version: "2.1.2"
+samplesheet: "input/atacseq_samplesheet.csv"
+params_file: "configs/atacseq_params.yaml"
 read_length: 150
 with_control: false
-save_reference: true</pre>
-          <ul>
-            <li>Use self-supplied plant FASTA/GTF; do not depend on iGenomes for non-model plant genomes.</li>
-            <li>Set a blacklist only if it matches the exact species/build.</li>
-            <li>Use <code>-params-file</code>; do not pass pipeline parameters through <code>-c</code>.</li>
-          </ul>
-        </article>
+hpc_project_dir: "/hpcfs/users/your_username/easy_atacseq_projects/my_atacseq_project"</pre></details></div></article>
 
-        <article class="step-detail" data-step-panel="4">
-          <div class="step-title-row"><h2>Step 4 — Upload to Phoenix</h2><span class="context-pill local-pill">Local</span></div>
-          <p class="step-purpose">Transfer the prepared project with scripts, configs, FASTQ, and references intact.</p>
-          <pre data-shell="local">rsync -avL my_atacseq_project/ your_username@p2-log-2.hpc.adelaide.edu.au:/hpcfs/users/your_username/easy_atacseq_projects/my_atacseq_project/</pre>
-          <p>Use resume-safe upload commands for large FASTQ sets. Keep the project folder layout unchanged after upload.</p>
-        </article>
+      <article class="step-detail" data-step-panel="4"><div class="step-title-row"><h2>Step 4 — Upload to Phoenix</h2><span class="context-pill local-pill">Local</span></div><p class="step-purpose">Upload the prepared project folder to Phoenix with a resume-safe rsync helper.</p><div class="action-notes-grid"><div class="action-block"><p><strong>What You Do:</strong></p><ol><li>Confirm <code>hpc_user</code>, <code>hpc_host</code>, and <code>hpc_project_dir</code> in <code>configs/configure.yaml</code>.</li><li>Upload:<pre data-shell="local">bash scripts/upload_to_hpc.sh</pre></li></ol></div><details class="notes-block pipeline-does-block"><summary>What gets uploaded</summary><p>The script uploads inputs, configs, scripts, reports, and docs. It excludes <code>work/</code>, <code>results/</code>, <code>.nextflow</code>, and macOS <code>._*</code> files.</p></details></div></article>
 
-        <article class="step-detail" data-step-panel="5">
-          <div class="step-title-row"><h2>Step 5 — Preflight Validation</h2><span class="context-pill hpc-pill">HPC</span></div>
-          <p class="step-purpose">Check modules, cache, and pipeline availability before starting a long run.</p>
-          <pre data-shell="hpc">cd /hpcfs/users/your_username/easy_atacseq_projects/my_atacseq_project
-module load Nextflow/25.10.2
-module load Apptainer/1.2.5-GCCcore-12.3.0
-nextflow pull nf-core/atacseq -r 2.1.2</pre>
-          <p>Compute nodes may have restricted internet; pull the pipeline and warm container caches before the full submission if needed.</p>
-        </article>
+      <article class="step-detail" data-step-panel="5"><div class="step-title-row"><h2>Step 5 — Preflight Validation</h2><span class="context-pill hpc-pill">HPC</span></div><p class="step-purpose">Check the Phoenix environment, pull the pinned pipeline version, and run small validation before a full job.</p><div class="action-notes-grid"><div class="action-block"><p><strong>What You Do on Phoenix:</strong></p><ol><li>Go to the uploaded project folder.</li><li>Run the smoke test:<pre data-shell="hpc">sbatch scripts/smoke_run.sh</pre></li><li>Run a one-sample validation:<pre data-shell="hpc">sbatch scripts/one_sample_run.sh</pre></li></ol></div><details class="notes-block pipeline-does-block"><summary>What this checks</summary><ul><li>Nextflow and Apptainer modules.</li><li>Container cache paths and write permissions.</li><li>Whether <code>nf-core/atacseq -r 2.1.2</code> can be pulled and launched.</li></ul></details></div></article>
 
-        <article class="step-detail" data-step-panel="6">
-          <div class="step-title-row"><h2>Step 6 — Run &amp; Monitor</h2><span class="context-pill hpc-pill">HPC</span></div>
-          <p class="step-purpose">Submit the Nextflow driver job and monitor logs rather than running directly on the login node.</p>
-          <pre data-shell="hpc">sbatch scripts/run.sh
-squeue -u your_username
-tail -f logs/atacseq_*.log</pre>
-          <p>The script pins <code>nf-core/atacseq -r 2.1.2</code>, uses <code>-profile singularity</code>, reads <code>configs/atacseq_params.yaml</code>, and resumes by default.</p>
-        </article>
+      <article class="step-detail" data-step-panel="6"><div class="step-title-row"><h2>Step 6 — Run &amp; Monitor</h2><span class="context-pill hpc-pill">HPC</span></div><p class="step-purpose">Submit the full nf-core/atacseq run to SLURM and monitor logs without overloading the login node.</p><div class="action-notes-grid"><div class="action-block"><p><strong>What You Do on Phoenix:</strong></p><ol><li>Launch the run:<pre data-shell="hpc">sbatch scripts/run.sh</pre></li><li>Monitor:<pre data-shell="hpc">bash scripts/monitor_run.sh</pre></li></ol></div><details class="notes-block pipeline-does-block"><summary>Pipeline route</summary><p>The run is pinned to <code>nf-core/atacseq 2.1.2</code>, uses <code>-profile singularity</code>, and resumes automatically.</p></details></div></article>
 
-        <article class="step-detail" data-step-panel="7">
-          <div class="step-title-row"><h2>Step 7 — Download Results</h2><span class="context-pill local-pill">Local</span></div>
-          <p class="step-purpose">Bring back reports and key outputs for QC review before biological interpretation.</p>
-          <pre data-shell="local">rsync -avL your_username@p2-log-2.hpc.adelaide.edu.au:/hpcfs/users/your_username/easy_atacseq_projects/my_atacseq_project/results/ downloaded_results/</pre>
-          <ul>
-            <li>Open MultiQC and ataqv first.</li>
-            <li>Review fragment-size distribution, TSS enrichment, mapping rate, duplicate rate, peak counts, consensus peaks, and bigWig tracks.</li>
-            <li>Do not interpret differential accessibility before checking replicate quality and peak consistency.</li>
-          </ul>
-        </article>
-      </section>
-    </section>
+      <article class="step-detail" data-step-panel="7"><div class="step-title-row"><h2>Step 7 — Download Results</h2><span class="context-pill local-pill">Local</span></div><p class="step-purpose">Download results, QC, logs, configs, and reproducibility files back to your local computer.</p><div class="action-notes-grid"><div class="action-block"><p><strong>What You Do:</strong></p><ol><li>Download:<pre data-shell="local">bash scripts/download_results.sh</pre></li><li>Optionally build a project report:<pre data-shell="local">Rscript scripts/make_report.R</pre></li></ol></div><details class="notes-block pipeline-does-block"><summary>Open first</summary><ul>                <li>Open MultiQC first.</li>
+                <li>Review TSS enrichment, fragment size distribution, alignment, duplication, organellar reads, MACS2 peaks, consensus peaks, and annotation.</li>
+</ul></details></div></article>
+    </section></section>
   </main>
 
   <footer>Reproducible · Versioned · Plant-aware · Phoenix-ready</footer>
@@ -159,12 +121,43 @@ tail -f logs/atacseq_*.log</pre>
       const panels = document.querySelectorAll('.step-detail');
       const prereq = document.querySelector('.prereq-tab');
       const show = (step) => {
-        tabs.forEach((tab) => tab.classList.toggle('active', tab.dataset.step === step));
+        tabs.forEach((tab) => { const active = tab.dataset.step === step; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', active ? 'true' : 'false'); });
         prereq?.classList.toggle('active', step === 'prereq');
+        prereq?.setAttribute('aria-selected', step === 'prereq' ? 'true' : 'false');
         panels.forEach((panel) => panel.classList.toggle('active', panel.dataset.stepPanel === step));
       };
       prereq?.addEventListener('click', () => show('prereq'));
       tabs.forEach((tab) => tab.addEventListener('click', () => show(tab.dataset.step)));
+    })();
+    (() => {
+      const intro = document.getElementById('introOverlay');
+      const dismiss = () => intro?.classList.add('hidden');
+      document.querySelector('.intro-skip')?.addEventListener('click', dismiss);
+      document.getElementById('introStart')?.addEventListener('click', dismiss);
+      document.querySelector('.intro-scene')?.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') dismiss(); });
+      if (location.hash === '#before-you-start') dismiss();
+    })();
+    (() => {
+      const fields = { projectName: document.getElementById('projectName'), projectDescription: document.getElementById('projectDescription'), projectOwner: document.getElementById('projectOwner'), localPath: document.getElementById('localPath'), hpcUser: document.getElementById('hpcUser'), hpcHost: document.getElementById('hpcHost') };
+      const safeName = (value) => (value || '').trim().replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '');
+      const templateFolder = () => safeName(fields.projectName?.value) || 'template_project_v1.0.0';
+      const hpcProject = () => `/hpcfs/users/${fields.hpcUser?.value || 'your_username'}/easy_atacseq_projects/${templateFolder()}`;
+      const update = () => { const template = document.getElementById('dlTemplate'); const demo = document.getElementById('dlDemo'); if (template) template.download = `${templateFolder()}.zip`; if (demo) demo.download = 'demo_project_v1.0.0.zip'; };
+      Object.values(fields).forEach((field) => field?.addEventListener('input', update)); update();
+      document.querySelectorAll('.simple-path-box').forEach((box) => { if (box.querySelector('.save-inputs-btn')) return; const btn = document.createElement('button'); btn.className = 'save-inputs-btn'; btn.type = 'button'; btn.textContent = 'Save'; btn.addEventListener('click', () => { btn.classList.add('saved'); btn.textContent = 'Saved'; window.setTimeout(() => { btn.classList.remove('saved'); btn.textContent = 'Save'; }, 1200); }); box.appendChild(btn); });
+      async function patchZip(url, baseFolder, targetFolder) {
+        if (!window.JSZip) return;
+        const response = await fetch(url); const blob = await response.blob(); const inputZip = await JSZip.loadAsync(blob); const outputZip = new JSZip();
+        const replacements = { project_name: fields.projectName?.value || targetFolder, project_description: fields.projectDescription?.value || 'ATAC-seq nf-core Phoenix HPC project', project_owner: fields.projectOwner?.value || '', hpc_user: fields.hpcUser?.value || 'your_username', hpc_host: fields.hpcHost?.value || 'p2-log-2.hpc.adelaide.edu.au', hpc_project_dir: hpcProject() };
+        const yamlLine = (key, value) => `${key}: "${String(value).replace(/"/g, '\"')}"`;
+        const jobs = [];
+        inputZip.forEach((relativePath, file) => { if (file.dir) return; const newPath = relativePath.replace(new RegExp(`^${baseFolder}/`), `${targetFolder}/`); jobs.push(file.async('uint8array').then(async (content) => { if (newPath.endsWith('configs/configure.yaml')) { let text = new TextDecoder().decode(content); Object.entries(replacements).forEach(([key, value]) => { const line = yamlLine(key, value); const re = new RegExp(`^${key}:.*$`, 'm'); text = re.test(text) ? text.replace(re, line) : `${text.trimEnd()}
+${line}
+`; }); outputZip.file(newPath, text); } else { outputZip.file(newPath, content); } })); });
+        await Promise.all(jobs); const out = await outputZip.generateAsync({ type: 'blob' }); const a = document.createElement('a'); a.href = URL.createObjectURL(out); a.download = `${targetFolder}.zip`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
+      }
+      document.getElementById('dlTemplate')?.addEventListener('click', (event) => { if (!window.JSZip) return; event.preventDefault(); patchZip('demo/template_project_v1.0.0.zip', 'template_project', templateFolder()).catch(() => { location.href = 'demo/template_project_v1.0.0.zip'; }); });
+      document.getElementById('dlDemo')?.addEventListener('click', (event) => { if (!window.JSZip) return; event.preventDefault(); patchZip('demo/demo_project_v1.0.0.zip', 'demo_project', 'demo_project_v1.0.0').catch(() => { location.href = 'demo/demo_project_v1.0.0.zip'; }); });
     })();
   </script>
 </body>

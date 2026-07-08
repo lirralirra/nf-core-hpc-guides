@@ -21,8 +21,8 @@
   </nav>
   <main class="text-page">
     <section class="text-hero"><h1>scRNA-seq operating guide</h1><p>Chemistry, protocol, barcode layout, aligner/quantifier, reference construction, and expected cell recovery must come from the experiment record.</p></section>
-    <section class="content-card"><h2>Operating principle</h2><p>Chemistry, protocol, barcode layout, aligner/quantifier, reference construction, and expected cell recovery must come from the experiment record.</p><div class="two-col"><div class="mini-block"><h3>Protocol</h3><p>Confirm the supported chemistry name from the library-prep record. Version 4.2.0 changed and expanded protocol handling.</p></div><div class="mini-block"><h3>Quantifier</h3><p>SimpleAF, STARsolo, kallisto/BUStools, and Cell Ranger have different reference and output contracts.</p></div><div class="mini-block"><h3>Cell Ranger</h3><p>Cell Ranger is commercially licensed; confirm institutional acceptance and container/runtime expectations before choosing it.</p></div></div></section>
-    <section class="content-card"><h2>Seven-step route</h2><ol><li>Create the project.</li><li>Validate inputs and experimental metadata.</li><li>Configure biological parameters separately from infrastructure.</li><li>Transfer the project intact.</li><li>Pre-pull nf-core/scrnaseq 4.2.0 and validate Phoenix.</li><li>Submit through SLURM, monitor evidence, and resume safely.</li><li>Review QC and archive provenance before interpretation.</li></ol></section>
+    <section class="content-card"><h2>Operating principle</h2><p>Chemistry, protocol, barcode layout, aligner/quantifier, reference construction, and expected cell recovery must come from the experiment record.</p><div class="two-col"><div class="mini-block"><h3>Protocol</h3><p>Confirm the supported chemistry name from the library-prep record. Version 4.1.0 changed and expanded protocol handling.</p></div><div class="mini-block"><h3>Quantifier</h3><p>SimpleAF, STARsolo, kallisto/BUStools, and Cell Ranger have different reference and output contracts.</p></div><div class="mini-block"><h3>Cell Ranger</h3><p>Cell Ranger is commercially licensed; confirm institutional acceptance and container/runtime expectations before choosing it.</p></div></div></section>
+    <section class="content-card"><h2>Seven-step route</h2><ol><li>Create the project.</li><li>Validate inputs and experimental metadata.</li><li>Configure biological parameters separately from infrastructure.</li><li>Transfer the project intact.</li><li>Pre-pull nf-core/scrnaseq 4.1.0 and validate Phoenix.</li><li>Submit through SLURM, monitor evidence, and resume safely.</li><li>Review QC and archive provenance before interpretation.</li></ol></section>
     <section class="content-card"><h2>Project contract</h2><pre>scrna_project/
 ├── configs/scrnaseq_params.yaml
 ├── input/fastq/
@@ -30,7 +30,7 @@
 ├── input/reference/
 ├── logs/
 └── scripts/</pre><p>Keep the params file, samplesheet, reference metadata, checksums, logs, pipeline_info, trace, timeline, report, software versions, and accepted outputs together.</p></section>
-    <section class="content-card"><h2>Pinned run</h2><pre>nextflow run nf-core/scrnaseq -r 4.2.0 \
+    <section class="content-card"><h2>Pinned run</h2><pre>nextflow run nf-core/scrnaseq -r 4.1.0 \
   -profile singularity \
   -params-file configs/scrnaseq_params.yaml \
   -resume</pre><p>Use <code>-params-file</code> for pipeline parameters. Use <code>-c</code> only for executor, queue, bind/cache paths, resources, and other infrastructure.</p></section>

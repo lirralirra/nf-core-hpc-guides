@@ -17,7 +17,7 @@ get_config() {
 }
 
 PIPELINE_VERSION="${PIPELINE_VERSION:-$(get_config pipeline_version)}"
-PIPELINE_VERSION="${PIPELINE_VERSION:-4.2.0}"
+PIPELINE_VERSION="${PIPELINE_VERSION:-4.1.0}"
 PROFILE="${PROFILE:-$(get_config profile)}"
 PROFILE="${PROFILE:-singularity}"
 PARAMS_FILE="${PARAMS_FILE:-$(get_config params_file)}"

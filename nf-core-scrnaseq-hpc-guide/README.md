@@ -2,7 +2,7 @@
 
 A complete Tucker Lab guide for running `nf-core/scrnaseq` on Phoenix HPC.
 
-This guide targets `nf-core/scrnaseq` version `4.2.0`.
+This guide targets `nf-core/scrnaseq` version `4.1.0`.
 
 ## Files
 

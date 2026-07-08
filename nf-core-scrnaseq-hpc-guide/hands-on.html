@@ -31,8 +31,8 @@ outdir: "results/scrnaseq"
 fasta: "input/reference/genome.fa"
 gtf: "input/reference/genes.gtf"
 protocol: "10XV3"
-aligner: "simpleaf"</pre><p>Use a protocol value supported by 4.2.0 and a reference contract compatible with the chosen aligner.</p></section>
-    <section class="content-card"><h2>4. Run and review</h2><pre>nextflow pull nf-core/scrnaseq -r 4.2.0
+aligner: "simpleaf"</pre><p>Use a protocol value supported by 4.1.0 and a reference contract compatible with the chosen aligner.</p></section>
+    <section class="content-card"><h2>4. Run and review</h2><pre>nextflow pull nf-core/scrnaseq -r 4.1.0
 sbatch scripts/run.sh
 tail -f logs/scrnaseq_*.log</pre><p>Start with library/read QC, barcode and UMI metrics, knee/inflection plots, cell calling, matrix dimensions, genes per cell, mitochondrial or organellar signal, and cross-sample consistency.</p></section>
   </main>

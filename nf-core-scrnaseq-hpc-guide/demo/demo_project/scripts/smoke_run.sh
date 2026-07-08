@@ -17,7 +17,7 @@ get_config() {
 REPORT="reports/smoke_test_report.md"
 mkdir -p checks reports logs work
 PIPELINE_VERSION="${PIPELINE_VERSION:-$(get_config pipeline_version)}"
-PIPELINE_VERSION="${PIPELINE_VERSION:-4.2.0}"
+PIPELINE_VERSION="${PIPELINE_VERSION:-4.1.0}"
 PROFILE="${PROFILE:-$(get_config profile)}"
 PROFILE="${PROFILE:-singularity}"
 NEXTFLOW_MODULE="${NEXTFLOW_MODULE:-$(get_config nextflow_module)}"

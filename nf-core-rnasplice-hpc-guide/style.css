@@ -1,4 +1,4 @@
-@import "../nf-core-rnaseq-hpc-guide/style.css";
+@import "../nf-core-cutandrun-hpc-guide/style.css";
 
 :root {
   --accent: #7c3aed;
@@ -15,5 +15,15 @@
   --panel: #f0e7ff;
   --panel-deep: #e3d4ff;
   --tag: #4c1d95;
-  --shadow: 0 16px 38px rgba(124, 58, 237, 0.14);
+  --shadow: 0 16px 38px rgba(124, 58, 237, 0.15);
+}
+
+.site-nav a {
+  color: #4c1d95;
+}
+
+.site-nav a:hover,
+.site-nav a.active {
+  background: #e7d9ff;
+  color: #4c1d95;
 }
