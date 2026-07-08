@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hands-on: first rnasplice project - rnasplice HPC Guide</title><link rel="stylesheet" href="style.css"></head>
+<body><nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand"><div class="nav-title">rnasplice Guide</div><div class="nav-subtitle">Alternative-splicing analysis with explicit design and annotation choices.</div></div>
+    <div class="nav-links">
+      <a href="index.html#before-you-start">Workflow</a>
+      <a href="guide.html">Guide</a>
+      <a class="active" href="hands-on.html">Hands-on</a>
+      <a href="inside-nfcore.html">Inside nf-core</a>
+      <a href="documents.html">Documents</a>
+      <a href="faq.html">FAQ</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav><main class="text-page"><section class="text-hero"><h1>Hands-on: first rnasplice project</h1><p>Use real project metadata; the repository ships shape templates, not analysis-ready evidence.</p></section><section class="content-card"><h2>1. Prepare</h2><pre>mkdir -p splice_project/{configs,input/fastq,input/reference,input/annotation,logs,scripts}
+cp templates/rnasplice_{params.yaml,samplesheet.csv,contrasts.csv} splice_project/input/ 2>/dev/null || true
+cp scripts/{input_validate.sh,run.sh} splice_project/scripts/</pre><p>Place the params file under configs/ and keep the samplesheet/contrasts under input/. Record strandedness from the library protocol.</p></section><section class="content-card"><h2>2. Validate design</h2><pre>bash scripts/input_validate.sh input/rnasplice_samplesheet.csv input/rnasplice_contrasts.csv</pre><p>Every condition in the contrast must exist in the samplesheet and have adequate biological replication.</p></section><section class="content-card"><h2>3. Pre-pull and submit</h2><pre>nextflow pull nf-core/rnasplice -r 1.0.4
+sbatch scripts/run.sh</pre><p>Submit through SLURM. Preserve logs, pipeline_info, method-specific tables, event files, plots, and the exact GTF.</p></section><section class="content-card"><h2>4. Interpret</h2><pre>grep -E 'ERROR|WARN' .nextflow.log | tail -50</pre><p>Review mapping, junction support, sample clustering, event coverage, effect sizes, multiple-testing correction, and agreement across appropriate methods.</p></section></main><footer>Reproducible · Versioned · Plant-aware · Phoenix-ready</footer></body></html>
