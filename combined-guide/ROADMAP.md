@@ -10,9 +10,9 @@ pipeline.
 
 | Build order | Guide site | nf-core pipeline | Category | Hub tile | Status | Notes |
 |---:|---|---|---|---|---|---|
-| - | `nf-core-rnaseq-hpc-guide/` | `nf-core/rnaseq` | Expression assay | RNA-seq | Live | Main expression guide. The hub also groups rnasplice and differentialabundance buttons inside this tile. |
+| - | `nf-core-rnaseq-hpc-guide/` | `nf-core/rnaseq` | Expression assay | RNA-seq | Live | Main expression guide; differentialabundance remains available as a downstream entry. |
 | - | `nf-core-cutandrun-hpc-guide/` | `nf-core/cutandrun` | Chromatin binding assay | CUT&Run | Live | Protein-DNA binding, peaks, and coverage tracks. |
-| 1 | `nf-core-rnasplice-hpc-guide/` | `nf-core/rnasplice` | RNA-seq downstream/splicing | RNA-seq group | Live | Standalone guide site for alternative splicing analysis. It is grouped inside the RNA-seq tile rather than given a separate top-level tile. |
+| 1 | `nf-core-rnasplice-hpc-guide/` | `nf-core/rnasplice` | RNA-seq downstream/splicing | rnasplice | Live | Independent purple-blue hub tile and complete six-page guide. |
 | 2 | `nf-core-differentialabundance-hpc-guide/` | `nf-core/differentialabundance` | RNA-seq downstream/statistics | RNA-seq group | Live | Standalone guide site for reproducible differential abundance/DE/GSEA analysis, with Workbench boundaries documented. |
 | 3 | `nf-core-atacseq-hpc-guide/` | `nf-core/atacseq` | Chromatin accessibility assay | ATAC-seq | Live | Seven-step workflow, control-aware samplesheet template, ATAC QC notes, and plant reference cautions. |
 | 4 | `nf-core-methylseq-hpc-guide/` | `nf-core/methylseq` | DNA methylation assay | methylseq | Live | Seven-step workflow with WGBS/RRBS/EM-seq/PBAT/TAPS boundaries and plant CG/CHG/CHH cautions. |
@@ -21,26 +21,20 @@ pipeline.
 
 ### RNA-seq grouped pipelines
 
-`rnasplice` and `differentialabundance` are standalone nf-core pipelines and now
-have their own guide sites. On the Mondrian hub, they are intentionally grouped
-inside the larger RNA-seq tile because they extend RNA-seq analysis rather than
-starting a separate wet-lab assay category. The buttons inside that tile should
-stay slightly smaller than the main RNA-seq entry, but still behave like full
-guide links.
+`rnasplice` and `differentialabundance` are standalone nf-core pipelines with
+their own guide sites. rnasplice has an independent hub tile.
+differentialabundance remains a secondary entry within RNA-seq because it is a
+standard downstream statistical workflow rather than a separate assay.
 
 | Build order | Pipeline | Location | Status | Notes |
 |---:|---|---|---|---|
-| 1 | `nf-core/rnasplice` | `nf-core-rnasplice-hpc-guide/` | Standalone guide drafted | Alternative splicing workflow after or alongside the main RNA-seq run. A short overview remains in the RNA-seq Advanced page. |
-| 2 | `nf-core/differentialabundance` | `nf-core-differentialabundance-hpc-guide/` | Standalone guide drafted | Standardized downstream DE/GSEA path with scripts/templates and a clear split from the existing RNA-seq Downstream Workbench. |
+| 1 | `nf-core/rnasplice` | `nf-core-rnasplice-hpc-guide/` | Complete | Alternative splicing workflow with an independent hub tile. A short overview remains in RNA-seq Advanced. |
+| 2 | `nf-core/differentialabundance` | `nf-core-differentialabundance-hpc-guide/` | Complete, v2.0.0 | Standardized downstream DE/GSEA path with a clear split from the RNA-seq Downstream Workbench. |
 
 ## Build sequence
 
-1. Build `nf-core-rnasplice-hpc-guide/` and group its hub button inside RNA-seq.
-2. Build `nf-core-differentialabundance-hpc-guide/` and group its hub button inside RNA-seq.
-3. Build `nf-core-atacseq-hpc-guide/`.
-4. Build `nf-core-methylseq-hpc-guide/`.
-5. Build `nf-core-smrnaseq-hpc-guide/`.
-6. Build `nf-core-scrnaseq-hpc-guide/`.
+All six secondary guide sites are built. Future work is factual review against
+new pipeline releases and refinement with real lab datasets.
 
 ## Guide structure convention
 
@@ -49,6 +43,9 @@ Each standalone guide site should stay small, consistent, and easy to maintain:
 ```text
 nf-core-<pipeline>-hpc-guide/
   index.html
+  guide.html
+  hands-on.html
+  inside-nfcore.html
   documents.html
   faq.html
   README.md
@@ -81,8 +78,8 @@ Rules:
 
 ## RNA-seq advanced overview
 
-Keep a light overview page in the main RNA-seq guide, with links out to the
-standalone rnasplice and differentialabundance guide sites:
+Keep a light overview page in the main RNA-seq guide, with links to the
+independent rnasplice and differentialabundance guide sites:
 
 ```text
 nf-core-rnaseq-hpc-guide/
@@ -91,13 +88,12 @@ nf-core-rnaseq-hpc-guide/
 
 ## Open decisions
 
-- `nf-core/differentialabundance` versus the existing RNA-seq Downstream
-  Workbench: define the split before implementation. Suggested split:
-  `nf-core/differentialabundance` is the reproducible standard pipeline;
-  the workbench remains the bespoke interactive exploration/reporting layer.
+- `nf-core/differentialabundance` is the reproducible standard pipeline;
+  the Workbench remains the bespoke interactive exploration/reporting layer.
 - `nf-core/atacseq`, `nf-core/methylseq`, `nf-core/smrnaseq`, and
   `nf-core/scrnaseq`: standalone guide sites now use the same seven-step
-  Workflow / Documents / FAQ structure as the RNA-seq and CUT&Run guides.
+  six-page Workflow / Guide / Hands-on / Inside nf-core / Documents / FAQ
+  structure aligned with the RNA-seq and CUT&Run guides.
   Run scripts default to the nf-core `singularity` profile. The RNA-seq
   Advanced rnasplice and differentialabundance scripts were aligned to the same
   profile convention. Deepen project-specific advice when the lab has active

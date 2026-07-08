@@ -15,17 +15,14 @@
 
 ## 当前首要任务
 所有 roadmap 中的初版 guide 已经创建；下一步是深度审校、补真实项目细节、必要时根据实验数据强化脚本。当前状态：
-- `advanced.html` 已新增，导航已接入 RNA-seq 的 Workflow/Documents/FAQ，并作为 rnasplice / differentialabundance 的轻量概览页。
+- `advanced.html` 是 RNA-seq 内 rnasplice / differentialabundance 的轻量概览与桥接页。
 - `nf-core-rnasplice-hpc-guide/` 已新增为独立 guide，使用 `nf-core/rnasplice -r 1.0.4` 和 `-params-file`。
-- `nf-core-differentialabundance-hpc-guide/` 已新增为独立 guide，使用 `nf-core/differentialabundance -r 1.5.0` 和 `-params-file`。
-- `nf-core-atacseq-hpc-guide/` 已新增并深化为七步 workflow + Documents + FAQ + scripts/templates，使用 `nf-core/atacseq 2.1.2`。
-- `nf-core-methylseq-hpc-guide/` 已新增并深化为七步 workflow + Documents + FAQ + scripts/templates，使用 `nf-core/methylseq 4.2.0`。
-- `nf-core-smrnaseq-hpc-guide/` 已新增并深化为七步 workflow + Documents + FAQ + scripts/templates，使用 `nf-core/smrnaseq 2.4.1`。
-- `nf-core-scrnaseq-hpc-guide/` 已新增并深化为七步 workflow + Documents + FAQ + scripts/templates，使用 `nf-core/scrnaseq 4.2.0`。
+- `nf-core-differentialabundance-hpc-guide/` 已完成六页独立 guide，使用 `nf-core/differentialabundance -r 2.0.0`、Nextflow ≥25.10.4 和 `-params-file`。
+- ATAC-seq、methylseq、smRNA-seq、scRNA-seq、rnasplice、differentialabundance 均具有 Workflow / Guide / Hands-on / Inside nf-core / Documents / FAQ 六页结构及 pipeline 原生 scripts/templates。
 - 六个新 standalone guide 和 RNA-seq Advanced 中的 run 脚本默认使用 nf-core `singularity` profile；Phoenix 上可按环境加载对应 Singularity/Apptainer 模块。
 
 ## 每个 pipeline 的主题色（各不相同）
-RNA-seq 紫 `#6b46c1`｜rnasplice 紫蓝 `#7c3aed`｜differentialabundance 珊瑚 `#d85c45`｜CUT&Run 玫粉 `#bf4d7a`｜ATAC-seq 绿 `#2f7d4a`｜methylseq 琥珀｜smRNA-seq 青｜scRNA-seq 蓝。`rnasplice` 和 `differentialabundance` 是独立 nf-core pipelines，并已有独立 guide 目录；首页不设独立大格，而是作为 RNA-seq 大格里的次级入口按钮，按钮比 RNA-seq 主入口稍小但仍应明显可点击。
+RNA-seq 紫 `#6b46c1`｜rnasplice 紫蓝 `#7c3aed`｜differentialabundance 珊瑚 `#d85c45`｜CUT&Run 玫粉 `#bf4d7a`｜ATAC-seq 绿 `#2f7d4a`｜methylseq 琥珀｜smRNA-seq 青｜scRNA-seq 蓝。rnasplice 已有独立首页格；differentialabundance 保留在 RNA-seq 格内作为下游入口。
 
 ## 建指南的规范（全站统一、整洁干净、DRY）
 - 命名 `nf-core-<pipeline>-hpc-guide`，和现有两个一致。
@@ -37,13 +34,7 @@ RNA-seq 紫 `#6b46c1`｜rnasplice 紫蓝 `#7c3aed`｜differentialabundance 珊�
 - **只用在维护的 pipeline**；nanoseq（已被 Oxford Nanopore EPI2ME wf-* + Dorado 取代）、chipseq（和 CUT&Run 重叠）不做。
 
 ## 建设顺序（已确认全部要建）
-1. **rnasplice** —— 独立 guide 初稿完成；首页入口在 RNA-seq 大格内。
-2. **differentialabundance** —— 独立 guide 初稿完成；首页入口在 RNA-seq 大格内；和现有 `RNA-seq Downstream Workbench` 的分工已写入页面。
-3. **ATAC-seq** —— 初稿完成。
-4. **methylseq + smRNA-seq** —— 初稿完成；植物小 RNA/RdDM 相关说明仍需结合真实项目继续深化。
-5. **scRNA-seq** —— 初稿完成；后续按实际 10x/单核/平台数据再细化。
-
-`fetchngs` 暂不做。
+六个 secondary guides 均已完成统一框架。后续只根据官方新版本与真实项目数据做事实更新和生物学深化。
 
 ## ATAC-seq 的准确事实（已从 nf-core/atacseq 官方 usage 核实，建 index 用）
 - 最新稳定版 2.1.2；用 `-r 2.1.2` 固定版本。
