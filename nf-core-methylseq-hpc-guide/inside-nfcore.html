@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inside nf-core/methylseq - methylseq HPC Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand"><div class="nav-title">methylseq Guide</div><div class="nav-subtitle">Converted-read DNA methylation analysis for plant projects on Phoenix.</div></div>
+    <div class="nav-links">
+      <a href="index.html#before-you-start">Workflow</a>
+      <a href="guide.html">Guide</a>
+      <a href="hands-on.html">Hands-on</a>
+      <a class="active" href="inside-nfcore.html">Inside nf-core</a>
+      <a href="documents.html">Documents</a>
+      <a href="faq.html">FAQ</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav>
+  <main class="text-page">
+    <section class="text-hero"><h1>Inside nf-core/methylseq</h1><p>Understand what the workflow automates and which biological decisions remain with the analyst.</p></section>
+    <section class="content-card"><h2>Pipeline identity</h2><p>This guide pins <code>nf-core/methylseq 4.2.0</code>. Containers and DSL2 modules make execution reproducible, but do not replace experimental metadata or analyst review.</p></section>
+    <section class="content-card"><h2>Choose one workflow</h2><p>Bismark performs bisulfite-aware alignment and extraction. bwa-meth aligns converted reads and MethylDackel extracts calls. TAPS uses a different conversion model and rastair; treating it as ordinary bisulfite data reverses the biological meaning.</p></section>
+    <section class="content-card"><h2>From reads to calls</h2><p>The pipeline runs raw-read QC, trimming, reference indexing, alignment, deduplication where applicable, methylation extraction, optional alignment/library-complexity QC, and MultiQC aggregation.</p></section>
+    <section class="content-card"><h2>Interpretation boundary</h2><p>The pipeline emits cytosine-level and summarized calls, but it does not decide biological contrasts, DMR strategy, tissue heterogeneity, conversion failure, or whether CG/CHG/CHH patterns are plausible for the experiment.</p></section>
+    <section class="content-card"><h2>QC evidence</h2><p>Review conversion controls, mapping, duplication, coverage breadth/depth, context-specific methylation, M-bias, insert structure, and replicate agreement. Thresholds depend on assay, genome, tissue, and sequencing depth.</p></section>
+    <section class="content-card"><h2>Provenance boundary</h2><p>nf-core records software and execution metadata. The lab must also preserve sample identity, protocol, reference/database releases, biological contrasts, QC warnings, and the acceptance decision.</p></section>
+  </main>
+  <footer>Reproducible · Versioned · Plant-aware · Phoenix-ready</footer>
+</body>
+</html>
