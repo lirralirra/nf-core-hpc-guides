@@ -1,0 +1,5 @@
+sample,fastq_1
+LEAF_REP1,input/fastq/leaf_rep1.fastq.gz
+LEAF_REP2,input/fastq/leaf_rep2.fastq.gz
+ROOT_REP1,input/fastq/root_rep1.fastq.gz
+ROOT_REP2,input/fastq/root_rep2.fastq.gz

@@ -1,0 +1,9 @@
+---
+input: "input/scrnaseq_samplesheet.csv"
+outdir: "results/scrnaseq"
+fasta: "input/reference/genome.fa"
+gtf: "input/annotation/genes.gtf"
+
+# Set at run time too, e.g. PROTOCOL=10XV3 ALIGNER=simpleaf.
+protocol: "10XV3"
+aligner: "simpleaf"

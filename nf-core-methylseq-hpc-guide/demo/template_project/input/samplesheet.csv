@@ -1,0 +1,5 @@
+sample,fastq_1,fastq_2,genome
+LEAF_REP1,input/fastq/leaf_rep1_R1.fastq.gz,input/fastq/leaf_rep1_R2.fastq.gz,
+LEAF_REP2,input/fastq/leaf_rep2_R1.fastq.gz,input/fastq/leaf_rep2_R2.fastq.gz,
+ROOT_REP1,input/fastq/root_rep1_R1.fastq.gz,input/fastq/root_rep1_R2.fastq.gz,
+ROOT_REP2,input/fastq/root_rep2_R1.fastq.gz,input/fastq/root_rep2_R2.fastq.gz,

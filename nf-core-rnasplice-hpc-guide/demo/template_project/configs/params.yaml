@@ -1,0 +1,23 @@
+---
+input: "input/rnasplice_samplesheet.csv"
+contrasts: "input/rnasplice_contrasts.csv"
+source: "fastq"
+outdir: "results/rnasplice"
+fasta: "input/reference/genome.fa"
+gtf: "input/annotation/genes.gtf"
+
+# Recommended starting point for full splicing analysis from FASTQ.
+# Keep this explicit so downstream method support is easy to audit.
+aligner: "star_salmon"
+
+# For non-iGenomes plant references, provide local FASTA/GTF files.
+igenomes_ignore: true
+
+# Set these only when you intentionally need a subset of analyses.
+# Leave commented for the pipeline defaults until project requirements are clear.
+# analysis_type:
+#   - dexseq_exon
+#   - edger_exon
+#   - dexseq_dtu
+#   - rmats
+#   - suppa

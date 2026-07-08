@@ -1,0 +1,8 @@
+---
+input: "input/smrnaseq_samplesheet.csv"
+outdir: "results/smrnaseq"
+
+# Use a protocol profile at run time, e.g. PROTOCOL_PROFILE=illumina.
+# Add genome/species/database parameters deliberately for plant projects.
+genome: ""
+mirtrace_species: ""

@@ -1,0 +1,5 @@
+sample,fastq_1,fastq_2,replicate
+CONTROL,input/fastq/control_rep1_R1.fastq.gz,input/fastq/control_rep1_R2.fastq.gz,1
+CONTROL,input/fastq/control_rep2_R1.fastq.gz,input/fastq/control_rep2_R2.fastq.gz,2
+TREATMENT,input/fastq/treat_rep1_R1.fastq.gz,input/fastq/treat_rep1_R2.fastq.gz,1
+TREATMENT,input/fastq/treat_rep2_R1.fastq.gz,input/fastq/treat_rep2_R2.fastq.gz,2
