@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inside nf-core/scrnaseq - scRNA-seq HPC Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand"><div class="nav-title">scRNA-seq Guide</div><div class="nav-subtitle">Barcode-based single-cell or single-nucleus preprocessing on Phoenix.</div></div>
+    <div class="nav-links">
+      <a href="index.html#before-you-start">Workflow</a>
+      <a href="guide.html">Guide</a>
+      <a href="hands-on.html">Hands-on</a>
+      <a class="active" href="inside-nfcore.html">Inside nf-core</a>
+      <a href="documents.html">Documents</a>
+      <a href="faq.html">FAQ</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav>
+  <main class="text-page">
+    <section class="text-hero"><h1>Inside nf-core/scrnaseq</h1><p>Understand what the workflow automates and which biological decisions remain with the analyst.</p></section>
+    <section class="content-card"><h2>Pipeline identity</h2><p>This guide pins <code>nf-core/scrnaseq 4.2.0</code>. Containers and DSL2 modules make execution reproducible, but do not replace experimental metadata or analyst review.</p></section>
+    <section class="content-card"><h2>Barcode-aware quantification</h2><p>The workflow converts reads into feature-by-barcode matrices using the chosen quantifier and protocol-specific barcode/UMI logic. A protocol mismatch can invalidate every downstream count.</p></section>
+    <section class="content-card"><h2>Cell calling</h2><p>Raw droplets, called cells, and empty-droplet correction are different layers. The pipeline can assist, but tissue-specific ambient RNA, nuclei quality, and expected recovery still need analyst review.</p></section>
+    <section class="content-card"><h2>Reference effects</h2><p>FASTA, GTF, transcript-to-gene mapping, gene biotypes, and organellar annotation directly change feature assignment. Use the same reference release across related experiments.</p></section>
+    <section class="content-card"><h2>Downstream boundary</h2><p>nf-core/scrnaseq preprocesses and reports matrices. Filtering cells, normalization, batch integration, clustering, annotation, trajectories, and differential testing belong to a separately versioned analysis.</p></section>
+    <section class="content-card"><h2>Provenance boundary</h2><p>nf-core records software and execution metadata. The lab must also preserve sample identity, protocol, reference/database releases, biological contrasts, QC warnings, and the acceptance decision.</p></section>
+  </main>
+  <footer>Reproducible · Versioned · Plant-aware · Phoenix-ready</footer>
+</body>
+</html>
