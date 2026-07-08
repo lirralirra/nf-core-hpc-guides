@@ -23,8 +23,8 @@
       --methyl: #c6861f;
       --smrna: #158f8a;
       --scrna: #2474c6;
-      --edge: 18px;
-      --gap: 12px;
+      --edge: 12px;
+      --gap: 8px;
     }
 
     * {
@@ -99,7 +99,11 @@
     .guide,
     .soon {
       outline: 0 solid transparent;
-      transition: transform 520ms cubic-bezier(.22, .61, .36, 1), filter 520ms ease;
+      transform-origin: center;
+      transition:
+        transform 320ms cubic-bezier(.2, .7, .3, 1),
+        filter 320ms ease,
+        box-shadow 320ms ease;
     }
 
     .guide:hover,
@@ -108,6 +112,8 @@
     .soon:focus-visible {
       z-index: 3;
       filter: saturate(1.08) contrast(1.02);
+      transform: translateY(-4px) scale(1.012);
+      box-shadow: 0 12px 26px rgba(0,0,0,.2);
     }
 
     .guide:hover::before,
@@ -143,6 +149,28 @@
     .yellow2 { grid-area: yellow2; --tile-bg: #f3cf38; }
     .black { grid-area: black; --tile-bg: var(--mondrian-line); }
     .foot { grid-area: foot; --tile-bg: var(--mondrian-warm); }
+
+    .masthead {
+      justify-content: center;
+      padding: clamp(12px, 1.25vw, 20px);
+    }
+
+    .hub-title {
+      margin: 0;
+      max-width: 18ch;
+      font-size: clamp(1rem, 1.55vw, 1.85rem);
+      font-weight: 920;
+      line-height: .94;
+      letter-spacing: -.025em;
+    }
+
+    .hub-subtitle {
+      margin: 7px 0 0;
+      font-size: clamp(.58rem, .66vw, .76rem);
+      font-weight: 720;
+      line-height: 1.2;
+      color: #514d43;
+    }
 
     .kicker,
     .badge {
@@ -241,6 +269,12 @@
 
     .t-smrna .title {
       font-size: clamp(1.18rem, 2.05vw, 2.7rem);
+      white-space: nowrap;
+    }
+
+    .t-atac .title {
+      font-size: clamp(1.15rem, 1.95vw, 2.55rem);
+      white-space: nowrap;
     }
 
     .t-smrna .detail {
@@ -294,16 +328,21 @@
 
     .rna-entry-actions {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: 1fr;
       gap: 10px;
       margin-top: 16px;
       align-items: stretch;
     }
 
     .t-rna .enter {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto auto;
+      justify-content: stretch;
       width: 100%;
-      min-height: 50px;
+      min-height: 62px;
       margin-top: 0;
+      padding: 12px 18px;
       text-decoration: none;
       color: var(--rna-deep);
       box-shadow: inset 0 0 0 2px rgba(63, 31, 135, .12);
@@ -312,36 +351,45 @@
     }
 
     .t-rna .primary-enter {
-      grid-column: 1 / -1;
       min-height: 62px;
-      padding: 16px 20px;
-      font-size: clamp(1.02rem, 1.12vw, 1.24rem);
       background: #fff;
     }
 
     .t-rna .sub-enter {
-      padding: 12px 13px;
       background: rgba(255,255,255,.88);
-      font-size: clamp(.78rem, .82vw, .94rem);
-      min-height: 54px;
     }
 
-    .enter .pipe-name {
-      margin-right: 8px;
-      white-space: nowrap;
+    .entry-label {
+      grid-column: 1 / -1;
+      margin-bottom: 5px;
+      font-size: clamp(.58rem, .64vw, .7rem);
+      font-weight: 850;
+      line-height: 1;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      opacity: .66;
     }
 
-    .sub-enter .pipe-name {
-      white-space: normal;
-      overflow-wrap: anywhere;
+    .entry-name {
+      min-width: 0;
+      font-size: clamp(.84rem, .94vw, 1.06rem);
+      font-weight: 920;
       line-height: 1.05;
+      overflow-wrap: anywhere;
+    }
+
+    .entry-action {
+      align-self: end;
+      margin-left: 14px;
+      font-size: clamp(.78rem, .86vw, .96rem);
+      font-weight: 920;
     }
 
     .t-cut .enter {
       color: var(--cut-deep);
     }
 
-    .enter::after {
+    .guide > .detail > .enter::after {
       content: " ->";
       margin-left: 8px;
     }
@@ -409,44 +457,44 @@
     .grid:has(.t-rna:hover),
     .grid:has(.t-rna:focus-visible),
     .grid:has(.t-rna:focus-within) {
-      grid-template-columns: 1.7fr .6fr 1fr 1.32fr .46fr 1.18fr .64fr .58fr 1.16fr .48fr .86fr 1.24fr .56fr;
-      grid-template-rows: .69fr 1.4fr .54fr 1.14fr .66fr 1.42fr .48fr .94fr .7fr;
+      grid-template-columns: 1.6fr .56fr .94fr 1.23fr .47fr 1.32fr .7fr .62fr 1.26fr .51fr .93fr 1.4fr .59fr;
+      grid-template-rows: .7fr 1.32fr .47fr 1.07fr .64fr 1.35fr .49fr 1.04fr .75fr;
     }
 
     .grid:has(.t-cut:hover),
     .grid:has(.t-cut:focus-visible) {
-      grid-template-columns: 1.34fr .51fr .82fr 1.08fr .46fr 1.5fr .8fr .72fr 1.48fr .6fr .82fr 1.22fr .54fr;
-      grid-template-rows: .68fr 1.38fr .52fr 1.1fr .58fr 1.18fr .48fr 1fr .7fr;
+      grid-template-columns: 1.5fr .52fr .87fr 1.14fr .47fr 1.42fr .76fr .68fr 1.39fr .56fr .91fr 1.36fr .57fr;
+      grid-template-rows: .69fr 1.34fr .48fr 1.07fr .6fr 1.25fr .49fr 1.04fr .74fr;
     }
 
     .grid:has(.t-atac:hover),
     .grid:has(.t-atac:focus-visible) {
-      grid-template-columns: 1.34fr .51fr .82fr 1.08fr .46fr 1.22fr .66fr .62fr 1.46fr .76fr .92fr 1.3fr .58fr;
-      grid-template-rows: .66fr 1.18fr .42fr 1.12fr .68fr 1.4fr .54fr 1.02fr .72fr;
+      grid-template-columns: 1.49fr .52fr .87fr 1.14fr .47fr 1.31fr .69fr .63fr 1.39fr .67fr .94fr 1.38fr .59fr;
+      grid-template-rows: .69fr 1.25fr .45fr 1.08fr .64fr 1.36fr .52fr 1.05fr .75fr;
     }
 
     .grid:has(.t-methyl:hover),
     .grid:has(.t-methyl:focus-visible) {
-      grid-template-columns: 1.34fr .5fr .82fr 1.1fr .48fr 1.5fr .78fr .78fr 1.14fr .5fr .86fr 1.26fr .56fr;
-      grid-template-rows: .66fr 1.16fr .42fr .98fr .58fr 1.44fr .58fr 1.22fr .76fr;
+      grid-template-columns: 1.49fr .52fr .87fr 1.15fr .48fr 1.43fr .75fr .73fr 1.25fr .51fr .93fr 1.37fr .58fr;
+      grid-template-rows: .69fr 1.25fr .45fr 1.02fr .61fr 1.38fr .54fr 1.14fr .77fr;
     }
 
     .grid:has(.t-smrna:hover),
     .grid:has(.t-smrna:focus-visible) {
-      grid-template-columns: 1.3fr .48fr .78fr 1.02fr .44fr 1.18fr .62fr .56fr 1.12fr .48fr 1.28fr 1.54fr .88fr;
-      grid-template-rows: .66fr 1.24fr .52fr 1.12fr .66fr 1.18fr .48fr 1fr .7fr;
+      grid-template-columns: 1.48fr .51fr .85fr 1.12fr .46fr 1.3fr .68fr .61fr 1.24fr .5fr 1.13fr 1.47fr .76fr;
+      grid-template-rows: .69fr 1.28fr .49fr 1.08fr .64fr 1.25fr .49fr 1.04fr .74fr;
     }
 
     .grid:has(.t-scrna:hover),
     .grid:has(.t-scrna:focus-visible) {
-      grid-template-columns: 1.34fr .5fr .82fr 1.08fr .46fr 1.22fr .66fr .58fr 1.16fr .5fr 1.18fr 1.48fr .82fr;
-      grid-template-rows: .66fr 1.14fr .42fr .98fr .56fr 1.28fr .58fr 1.24fr .84fr;
+      grid-template-columns: 1.49fr .52fr .87fr 1.14fr .47fr 1.31fr .69fr .62fr 1.25fr .51fr 1.07fr 1.45fr .72fr;
+      grid-template-rows: .69fr 1.24fr .45fr 1.01fr .6fr 1.31fr .54fr 1.16fr .8fr;
     }
 
     .grid:has(.t-rnasplice:hover),
     .grid:has(.t-rnasplice:focus-visible) {
-      grid-template-columns: 1.46fr .52fr .86fr 1.34fr .62fr 1.28fr .68fr .6fr 1.2fr .5fr .9fr 1.34fr .58fr;
-      grid-template-rows: .68fr 1.24fr .42fr 1fr .58fr 1.24fr .46fr 1.26fr .94fr;
+      grid-template-columns: 1.52fr .53fr .89fr 1.24fr .53fr 1.33fr .7fr .63fr 1.26fr .51fr .94fr 1.4fr .6fr;
+      grid-template-rows: .69fr 1.26fr .45fr 1.03fr .61fr 1.3fr .48fr 1.14fr .82fr;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -531,7 +579,10 @@
 <body class="mondrian">
   <main class="mondrian-stage" aria-label="Tucker Lab nf-core HPC guide hub">
     <section class="grid" aria-label="Choose a guide">
-      <header class="cell masthead" aria-hidden="true"></header>
+      <header class="cell masthead">
+        <h1 class="hub-title">TuckerLab Omics HPC Workflow Guide</h1>
+        <p class="hub-subtitle">Practical, reproducible nf-core workflows for Phoenix HPC.</p>
+      </header>
 
       <div class="cell guide t-rna" role="group" aria-label="RNA-seq guide group">
         <span class="title">RNA-seq</span>
@@ -544,14 +595,22 @@
             <span class="chip">differentialabundance</span>
           </div>
           <div class="rna-entry-actions" aria-label="RNA-seq related guide entries">
-            <a class="enter primary-enter" href="../nf-core-rnaseq-hpc-guide/index.html#before-you-start" aria-label="Open the RNA-seq guide"><span class="pipe-name">RNA-seq</span>Enter</a>
-            <a class="enter sub-enter" href="../nf-core-differentialabundance-hpc-guide/index.html#before-you-start" aria-label="Open the differentialabundance guide"><span class="pipe-name">differentialabundance</span>Enter</a>
+            <a class="enter primary-enter" href="../nf-core-rnaseq-hpc-guide/index.html#before-you-start" aria-label="Open the RNA-seq guide">
+              <span class="entry-label">Core workflow</span>
+              <span class="entry-name">RNA-seq</span>
+              <span class="entry-action">Enter →</span>
+            </a>
+            <a class="enter sub-enter" href="../nf-core-differentialabundance-hpc-guide/index.html#before-you-start" aria-label="Open the related downstream differentialabundance guide">
+              <span class="entry-label">Related downstream workflow</span>
+              <span class="entry-name">differentialabundance</span>
+              <span class="entry-action">Enter →</span>
+            </a>
           </div>
         </div>
       </div>
 
       <a class="cell guide t-cut" href="../nf-core-cutandrun-hpc-guide/index.html#before-you-start" aria-label="Open the CUT and Run guide">
-        <span class="title">CUT&amp;Run</span>
+        <span class="title">CUT&amp;RUN</span>
         <div class="detail">
           <p>Protein-DNA binding, peaks, coverage tracks, and MultiQC summaries through nf-core/cutandrun.</p>
           <div class="chips" aria-label="CUT and Run guide topics">
@@ -579,7 +638,7 @@
       </a>
 
       <a class="cell guide t-methyl" href="../nf-core-methylseq-hpc-guide/index.html#before-you-start" aria-label="Open the methylseq guide">
-        <span class="title">methylseq</span>
+        <span class="title">Methyl-seq</span>
         <span class="kind">DNA methylation</span>
         <div class="detail">
           <p>Bisulfite alignment and methylation calls for plant epigenetics projects.</p>
