@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inside nf-core/atacseq - ATAC-seq HPC Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand"><div class="nav-title">ATAC-seq Guide</div><div class="nav-subtitle">What nf-core/atacseq does, what it measures, and where analyst decisions remain.</div></div>
+    <div class="nav-links">
+      <a href="index.html#before-you-start">Workflow</a>
+      <a href="guide.html">Guide</a>
+      <a href="hands-on.html">Hands-on</a>
+      <a class="active" href="inside-nfcore.html">Inside nf-core</a>
+      <a href="documents.html">Documents</a>
+      <a href="faq.html">FAQ</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav>
+  <main class="text-page">
+    <section class="text-hero"><h1>Inside nf-core/atacseq</h1><p>The workflow is reproducible automation, not an automatic biological conclusion.</p></section>
+    <section class="content-card">
+      <h2>Data flow</h2>
+      <div class="pipeline-flow" aria-label="ATAC-seq data flow">
+        <div><strong>FASTQ</strong><p>FastQC and adapter assessment</p></div>
+        <div><strong>Trim</strong><p>Trim Galore</p></div>
+        <div><strong>Align</strong><p>BWA by the guide default; alternatives exist</p></div>
+        <div><strong>Filter</strong><p>duplicates, non-primary, organellar, blacklist and quality rules</p></div>
+        <div><strong>Peaks</strong><p>MACS2, annotation and consensus set</p></div>
+        <div><strong>Review</strong><p>ataqv, MultiQC, counts and browser tracks</p></div>
+      </div>
+    </section>
+    <section class="content-card">
+      <h2>Read preparation and alignment</h2>
+      <p>FastQC characterizes raw libraries and Trim Galore removes configured adapter contamination. The workflow supports multiple aligners; this guide starts with BWA for a conventional paired-end plant project. Reference indexes are computational artifacts tied to the exact FASTA and aligner, so save and label them rather than treating them as interchangeable.</p>
+    </section>
+    <section class="content-card">
+      <h2>Filtering changes the biological signal</h2>
+      <p>Marking/removing duplicates, removing mitochondrial or chloroplast alignments, applying a blacklist, and filtering multi-mapping or malformed pairs all change which fragments can support accessibility. These choices must match the organism, genome build, library quality, and analysis goal. A human blacklist is never a substitute for a plant-build blacklist.</p>
+    </section>
+    <section class="content-card">
+      <h2>Peak and consensus layers</h2>
+      <p>MACS2 calls sample or merged peaks; HOMER relates peaks to annotated features; a consensus set creates a common coordinate system across samples; featureCounts produces counts over that set. Differential accessibility is meaningful only when the underlying peak set, replicate structure, normalization, and QC support the comparison.</p>
+    </section>
+    <section class="content-card">
+      <h2>ATAC-specific QC</h2>
+      <div class="two-col">
+        <div class="mini-block"><h3>Structure</h3><ul><li>nucleosome-free and mono/di-nucleosome fragment pattern</li><li>TSS enrichment</li><li>library complexity and duplication</li></ul></div>
+        <div class="mini-block"><h3>Agreement</h3><ul><li>replicate correlation and clustering</li><li>peak counts and FRiP-style enrichment</li><li>browser-track signal at expected loci</li></ul></div>
+      </div>
+      <p>QC values are evidence, not universal pass/fail constants. Record warnings, expected assay behavior, and the analyst decision that follows.</p>
+    </section>
+    <section class="content-card">
+      <h2>Provenance boundary</h2>
+      <p>nf-core records commands, parameters, tool versions, trace, timeline, and reports. The lab must additionally record sample identity, experimental design, reference source/checksum, annotation release, organellar policy, blacklist decision, and which outputs were accepted for downstream analysis.</p>
+    </section>
+  </main>
+  <footer>Reproducible · Versioned · Plant-aware · Phoenix-ready</footer>
+</body>
+</html>

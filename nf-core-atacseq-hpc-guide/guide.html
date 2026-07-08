@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guide - ATAC-seq HPC Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav product-nav" aria-label="Site navigation">
+    <div class="nav-brand"><div class="nav-title">ATAC-seq Guide</div><div class="nav-subtitle">A safe operating path from plant ATAC-seq FASTQ files to reviewed accessibility peaks.</div></div>
+    <div class="nav-links">
+      <a href="index.html#before-you-start">Workflow</a>
+      <a class="active" href="guide.html">Guide</a>
+      <a href="hands-on.html">Hands-on</a>
+      <a href="inside-nfcore.html">Inside nf-core</a>
+      <a href="documents.html">Documents</a>
+      <a href="faq.html">FAQ</a>
+      <a href="../combined-guide/index.html">← All guides</a>
+    </div>
+  </nav>
+  <main class="text-page">
+    <section class="text-hero"><h1>ATAC-seq operating guide</h1><p>Seven decisions and checkpoints for a reproducible nf-core/atacseq 2.1.2 run on Phoenix.</p></section>
+    <section class="content-card">
+      <h2>What this guide protects</h2>
+      <div class="two-col">
+        <div class="mini-block"><h3>Biology</h3><p>Replicate identity, control assignment, genome build, organellar handling, blacklist provenance, and read length remain explicit analyst decisions.</p></div>
+        <div class="mini-block"><h3>Computation</h3><p>The release, parameters, containers, references, logs, trace, timeline, reports, and output checks stay together with the project.</p></div>
+      </div>
+    </section>
+    <section class="content-card">
+      <h2>The seven-step route</h2>
+      <ol>
+        <li><strong>Create the project.</strong> Start with empty user-owned input/config/log folders; let Nextflow create results and work.</li>
+        <li><strong>Validate inputs.</strong> Confirm paired FASTQs, exact samplesheet header, replicate numbers, references, and control links.</li>
+        <li><strong>Configure biology.</strong> Put pipeline parameters in <code>atacseq_params.yaml</code>; keep SLURM resources in Nextflow config.</li>
+        <li><strong>Transfer intact.</strong> Use resume-safe rsync and do not rename files after building the samplesheet.</li>
+        <li><strong>Preflight Phoenix.</strong> Check Nextflow, Apptainer/Singularity, writable work/cache paths, and pre-pull release 2.1.2.</li>
+        <li><strong>Submit and observe.</strong> Launch through SLURM, keep <code>.nextflow.log</code>, and use <code>-resume</code> after correcting a failure.</li>
+        <li><strong>Review before interpretation.</strong> Start with MultiQC and ataqv, then inspect tracks, peaks, consensus counts, and replicate structure.</li>
+      </ol>
+    </section>
+    <section class="content-card">
+      <h2>Project contract</h2>
+      <pre>my_atacseq_project/
+├── configs/atacseq_params.yaml
+├── input/
+│   ├── atacseq_samplesheet.csv
+│   ├── fastq/
+│   ├── reference/genome.fa
+│   └── annotation/genes.gtf
+├── logs/
+├── scripts/
+└── reference_metadata.txt</pre>
+      <p>After the first run, also retain <code>results/pipeline_info/</code>, the MultiQC report, ataqv report, peak files, consensus counts, and selected browser tracks. Remove <code>work/</code> only after outputs are verified and no resume is needed.</p>
+    </section>
+    <section class="content-card">
+      <h2>Release and configuration rule</h2>
+      <pre>nextflow run nf-core/atacseq -r 2.1.2 \
+  -profile singularity \
+  -params-file configs/atacseq_params.yaml \
+  -resume</pre>
+      <p>The profile name must match the Phoenix runtime setup. Pipeline parameters belong in the params file; executor, queue, cache, bind path, and resource overrides belong in infrastructure config.</p>
+    </section>
+    <section class="content-card">
+      <h2>Release gate</h2>
+      <p>A completed run is not automatically an accepted analysis. Accept it only after checking replicate concordance, fragment periodicity, TSS enrichment, mapping and duplicate rates, organellar burden, peak counts, consensus behavior, and genome-browser signal. Record warnings and analyst decisions beside the run provenance.</p>
+    </section>
+  </main>
+  <footer>Reproducible · Versioned · Plant-aware · Phoenix-ready</footer>
+</body>
+</html>
