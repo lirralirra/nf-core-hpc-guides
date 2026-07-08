@@ -16,6 +16,7 @@
       --mondrian-yellow: #f0c51a;
       --rna: #6b46c1;
       --rna-deep: #3f1f87;
+      --rnasplice: #7c3aed;
       --cut: #bf4d7a;
       --cut-deep: #74314d;
       --atac: #2f7d4a;
@@ -64,9 +65,9 @@
         "w4   w4   w4   sm2  sm2  methyl methyl methyl cream cream scrna scrna scrna"
         "foot foot foot sm2  sm2  yellow2 yellow2 yellow2 cream cream scrna scrna scrna";
       transition:
-        grid-template-columns 620ms cubic-bezier(.22, .61, .36, 1),
-        grid-template-rows 620ms cubic-bezier(.22, .61, .36, 1),
-        gap 620ms cubic-bezier(.22, .61, .36, 1);
+        grid-template-columns 400ms cubic-bezier(.2, .7, .3, 1),
+        grid-template-rows 400ms cubic-bezier(.2, .7, .3, 1),
+        gap 400ms cubic-bezier(.2, .7, .3, 1);
     }
 
     .cell {
@@ -128,7 +129,7 @@
     .t-atac { grid-area: atac; --tile-bg: var(--atac); --enter-color: #143f27; color: #fff; }
     .t-methyl { grid-area: methyl; --tile-bg: var(--methyl); --enter-color: #6f4511; color: #fff; }
     .t-smrna { grid-area: sm; --tile-bg: var(--smrna); --enter-color: #0d5753; color: #fff; }
-    .smrna-echo { grid-area: sm2; --tile-bg: #e6f5f4; }
+    .t-rnasplice { grid-area: sm2; --tile-bg: var(--rnasplice); --enter-color: #43208d; color: #fff; }
     .t-scrna { grid-area: scrna; --tile-bg: var(--scrna); --enter-color: #173f70; color: #fff; }
     .paper { grid-area: paper; --tile-bg: var(--mondrian-paper); }
     .w1 { grid-area: w1; --tile-bg: var(--mondrian-cream); }
@@ -165,6 +166,21 @@
       font-size: clamp(1rem, 1.75vw, 2.15rem);
     }
 
+    .t-rnasplice .title {
+      font-size: clamp(1rem, 1.55vw, 1.85rem);
+      overflow-wrap: anywhere;
+    }
+
+    .t-rnasplice .detail p {
+      font-size: clamp(.68rem, .72vw, .82rem);
+    }
+
+    .t-rnasplice .enter {
+      margin-top: 10px;
+      padding: 10px 14px;
+      font-size: .82rem;
+    }
+
     .kicker {
       align-self: flex-start;
       display: inline-flex;
@@ -189,7 +205,12 @@
       margin-top: 0;
       opacity: 0;
       overflow: hidden;
-      transition: max-height 520ms ease, opacity 420ms ease, margin-top 520ms ease;
+      transform: translateY(6px);
+      transition:
+        max-height 360ms cubic-bezier(.2, .7, .3, 1),
+        opacity 260ms ease 60ms,
+        margin-top 360ms cubic-bezier(.2, .7, .3, 1),
+        transform 360ms cubic-bezier(.2, .7, .3, 1);
     }
 
     .guide:hover .detail,
@@ -200,6 +221,7 @@
       max-height: 340px;
       margin-top: 14px;
       opacity: 1;
+      transform: translateY(0);
     }
 
     .detail p {
@@ -314,7 +336,7 @@
     .guide:hover .enter,
     .guide:focus-visible .enter,
     .guide:focus-within .enter {
-      transform: scale(1.14);
+      transform: scale(1.04);
     }
 
     .t-rna:hover .primary-enter,
@@ -329,11 +351,28 @@
 
     .kind {
       display: block;
-      margin-top: 8px;
+      max-height: 0;
+      margin-top: 0;
       font-size: clamp(.72rem, .78vw, .88rem);
       font-weight: 750;
       line-height: 1.2;
+      opacity: 0;
+      overflow: hidden;
+      transform: translateY(5px);
+      transition:
+        max-height 320ms cubic-bezier(.2, .7, .3, 1),
+        margin-top 320ms cubic-bezier(.2, .7, .3, 1),
+        opacity 240ms ease,
+        transform 320ms cubic-bezier(.2, .7, .3, 1);
+    }
+
+    .guide:hover .kind,
+    .guide:focus-visible .kind,
+    .guide:focus-within .kind {
+      max-height: 2.5em;
+      margin-top: 8px;
       opacity: .76;
+      transform: translateY(0);
     }
 
     .accent,
@@ -357,44 +396,51 @@
     .grid:has(.t-rna:hover),
     .grid:has(.t-rna:focus-visible),
     .grid:has(.t-rna:focus-within) {
-      grid-template-columns: 1.95fr .74fr 1.16fr 1.52fr .42fr .78fr .46fr .44fr .82fr .42fr .64fr .86fr .45fr;
-      grid-template-rows: .68fr 1.58fr .72fr 1.28fr .72fr 1.58fr .44fr .68fr .56fr;
+      grid-template-columns: 1.7fr .6fr 1fr 1.32fr .46fr 1.18fr .64fr .58fr 1.16fr .48fr .86fr 1.24fr .56fr;
+      grid-template-rows: .69fr 1.4fr .54fr 1.14fr .66fr 1.42fr .48fr .94fr .7fr;
     }
 
     .grid:has(.t-cut:hover),
     .grid:has(.t-cut:focus-visible) {
-      grid-template-columns: .82fr .42fr .56fr .72fr .4fr 1.82fr .94fr .86fr 1.72fr .74fr .54fr .72fr .42fr;
-      grid-template-rows: .62fr 1.48fr .7fr 1.18fr .52fr .84fr .42fr .72fr .52fr;
+      grid-template-columns: 1.34fr .51fr .82fr 1.08fr .46fr 1.5fr .8fr .72fr 1.48fr .6fr .82fr 1.22fr .54fr;
+      grid-template-rows: .68fr 1.38fr .52fr 1.1fr .58fr 1.18fr .48fr 1fr .7fr;
     }
 
     .grid:has(.t-atac:hover),
     .grid:has(.t-atac:focus-visible) {
-      grid-template-columns: .76fr .42fr .56fr .7fr .4fr .88fr .5fr .56fr 1.76fr .86fr .78fr .98fr .52fr;
-      grid-template-rows: .54fr .86fr .38fr 1.28fr .78fr 1.62fr .58fr .86fr .58fr;
+      grid-template-columns: 1.34fr .51fr .82fr 1.08fr .46fr 1.22fr .66fr .62fr 1.46fr .76fr .92fr 1.3fr .58fr;
+      grid-template-rows: .66fr 1.18fr .42fr 1.12fr .68fr 1.4fr .54fr 1.02fr .72fr;
     }
 
     .grid:has(.t-methyl:hover),
     .grid:has(.t-methyl:focus-visible) {
-      grid-template-columns: .74fr .4fr .54fr .76fr .48fr 1.78fr .86fr .92fr .76fr .46fr .62fr .82fr .46fr;
-      grid-template-rows: .52fr .8fr .38fr .86fr .52fr 1.72fr .72fr 1.42fr .74fr;
+      grid-template-columns: 1.34fr .5fr .82fr 1.1fr .48fr 1.5fr .78fr .78fr 1.14fr .5fr .86fr 1.26fr .56fr;
+      grid-template-rows: .66fr 1.16fr .42fr .98fr .58fr 1.44fr .58fr 1.22fr .76fr;
     }
 
     .grid:has(.t-smrna:hover),
     .grid:has(.t-smrna:focus-visible) {
-      grid-template-columns: .72fr .4fr .52fr .68fr .38fr .82fr .48fr .46fr .82fr .44fr 1.54fr 1.3fr .86fr;
-      grid-template-rows: .52fr 1.08fr .68fr 1.28fr .7fr .86fr .42fr .72fr .52fr;
+      grid-template-columns: 1.34fr .5fr .82fr 1.08fr .46fr 1.22fr .66fr .58fr 1.16fr .5fr 1.16fr 1.4fr .72fr;
+      grid-template-rows: .66fr 1.24fr .52fr 1.12fr .66fr 1.18fr .48fr 1fr .7fr;
     }
 
     .grid:has(.t-scrna:hover),
     .grid:has(.t-scrna:focus-visible) {
-      grid-template-columns: .74fr .4fr .54fr .68fr .38fr .82fr .48fr .46fr .82fr .44fr 1.58fr 1.58fr 1.12fr;
-      grid-template-rows: .52fr .78fr .36fr .82fr .48fr 1.22fr .72fr 1.58fr .96fr;
+      grid-template-columns: 1.34fr .5fr .82fr 1.08fr .46fr 1.22fr .66fr .58fr 1.16fr .5fr 1.18fr 1.48fr .82fr;
+      grid-template-rows: .66fr 1.14fr .42fr .98fr .56fr 1.28fr .58fr 1.24fr .84fr;
+    }
+
+    .grid:has(.t-rnasplice:hover),
+    .grid:has(.t-rnasplice:focus-visible) {
+      grid-template-columns: 1.46fr .52fr .86fr 1.34fr .62fr 1.28fr .68fr .6fr 1.2fr .5fr .9fr 1.34fr .58fr;
+      grid-template-rows: .68fr 1.24fr .42fr 1fr .58fr 1.24fr .46fr 1.26fr .94fr;
     }
 
     @media (prefers-reduced-motion: reduce) {
       .grid,
       .cell::before,
       .detail,
+      .kind,
       .enter {
         transition: none;
       }
@@ -422,6 +468,7 @@
           "cut cut"
           "atac methyl"
           "methyl sm"
+          "rnasplice rnasplice"
           "scrna scrna"
           "foot foot";
       }
@@ -436,8 +483,7 @@
       .blue,
       .yellow,
       .yellow2,
-      .black,
-      .smrna-echo {
+      .black {
         display: none;
       }
 
@@ -449,6 +495,14 @@
         max-height: none;
         margin-top: 12px;
         opacity: 1;
+        transform: none;
+      }
+
+      .kind {
+        max-height: none;
+        margin-top: 8px;
+        opacity: .76;
+        transform: none;
       }
 
       .rna-entry-actions {
@@ -469,17 +523,15 @@
       <div class="cell guide t-rna" role="group" aria-label="RNA-seq guide group">
         <span class="title">RNA-seq</span>
         <div class="detail">
-          <p>Expression analysis entry point, with rnasplice and differentialabundance grouped here as independent downstream RNA-seq pipelines.</p>
+          <p>Expression analysis entry point, with differentialabundance available as its reproducible downstream statistics workflow.</p>
           <div class="chips" aria-label="RNA-seq guide topics">
             <span class="chip">QC</span>
             <span class="chip">Align</span>
             <span class="chip">Quantify</span>
-            <span class="chip">rnasplice</span>
             <span class="chip">differentialabundance</span>
           </div>
           <div class="rna-entry-actions" aria-label="RNA-seq related guide entries">
             <a class="enter primary-enter" href="../nf-core-rnaseq-hpc-guide/index.html#before-you-start" aria-label="Open the RNA-seq guide"><span class="pipe-name">RNA-seq</span>Enter</a>
-            <a class="enter sub-enter" href="../nf-core-rnasplice-hpc-guide/index.html#before-you-start" aria-label="Open the rnasplice guide"><span class="pipe-name">rnasplice</span>Enter</a>
             <a class="enter sub-enter" href="../nf-core-differentialabundance-hpc-guide/index.html#before-you-start" aria-label="Open the differentialabundance guide"><span class="pipe-name">differentialabundance</span>Enter</a>
           </div>
         </div>
@@ -541,7 +593,14 @@
         </div>
       </a>
 
-      <div class="cell accent smrna-echo" aria-hidden="true"></div>
+      <a class="cell guide t-rnasplice" href="../nf-core-rnasplice-hpc-guide/index.html#before-you-start" aria-label="Open the rnasplice guide">
+        <span class="title">rnasplice</span>
+        <span class="kind">Alternative splicing</span>
+        <div class="detail">
+          <p>Exon, transcript, and event-level splicing analysis.</p>
+          <span class="enter">Enter</span>
+        </div>
+      </a>
 
       <a class="cell guide t-scrna" href="../nf-core-scrnaseq-hpc-guide/index.html#before-you-start" aria-label="Open the scRNA-seq guide">
         <span class="title">scRNA-seq</span>
