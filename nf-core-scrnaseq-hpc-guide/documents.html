@@ -11,11 +11,8 @@
     <div class="nav-brand"><div class="nav-title">scRNA-seq Guide</div><div class="nav-subtitle">Barcode-based single-cell or single-nucleus preprocessing on Phoenix.</div></div>
     <div class="nav-links">
       <a href="index.html#before-you-start">Workflow</a>
-      <a href="guide.html">Guide</a>
-      <a href="hands-on.html">Hands-on</a>
       <a href="inside-nfcore.html">Inside nf-core</a>
       <a class="active" href="documents.html">Documents</a>
-      <a href="faq.html">FAQ</a>
       <a href="../combined-guide/index.html">← All guides</a>
     </div>
   </nav>
@@ -108,6 +105,45 @@ PROTOCOL=10XV3 ALIGNER=simpleaf sbatch scripts/run.sh</pre>
         <a href="demo/demo_project_v1.0.0.zip">Download demo project</a>
       </div>
     </section>
+  
+    <section class="content-card" id="faq">
+      <h2>FAQ</h2>
+    </section>
+<section class="content-card">
+      <h2>Which aligner should I start with?</h2>
+      <p>For open, reproducible plant work, start by considering <code>simpleaf</code>, <code>star</code>, or <code>kallisto</code>. Use <code>cellranger</code> when 10x compatibility is required and the licensing/support constraints are understood.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>How do I choose <code>protocol</code>?</h2>
+      <p>Match it to the library chemistry, such as a supported 10x version. Do not guess from file names alone; confirm the library prep record or sequencing provider notes.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>What should <code>expected_cells</code> be?</h2>
+      <p>Use the loading target and experiment design as the starting point when the selected aligner uses this value. If the sample is nuclei-based, stressed, degraded, or low-complexity, record that context rather than silently tuning the value until results look good. For Cell Ranger v7-style runs, do not assume expected cells should be supplied.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Can I use mammalian QC cutoffs for plants?</h2>
+      <p>Not blindly. Plant cell wall digestion, nuclei prep, organellar reads, vacuole content, and stress responses can shift QC distributions. Use mammalian cutoffs only as rough starting points.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Is this guide the downstream clustering workflow?</h2>
+      <p>No. This guide gets the data from FASTQ to count matrices and QC outputs. Clustering, annotation, integration, marker testing, and figures belong in a downstream Seurat/Scanpy-style analysis.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>What should I keep for handoff?</h2>
+      <p>Keep the samplesheet, params file, Nextflow log, MultiQC report, raw/filtered matrices, barcode metadata, genome FASTA/GTF version, and any provider chemistry notes.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Why are some folders empty before the run?</h2>
+      <p>The template only creates folders that you fill manually, such as <code>configs/</code>, <code>input/fastq/</code>, <code>input/reference/</code>, <code>input/annotation/</code>, and <code>logs/</code>. Do not pre-build the nf-core output layout. Nextflow creates <code>results/</code>, <code>work/</code>, and pipeline-specific subfolders during the run.</p>
+    </section>
+
   </main>
 
   <footer>Reproducible &middot; Versioned &middot; Plant-aware &middot; Phoenix-ready</footer>

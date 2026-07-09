@@ -6,17 +6,14 @@
     <div class="nav-brand"><div class="nav-title">differentialabundance Guide</div><div class="nav-subtitle">Reproducible matrix-based differential analysis and reporting.</div></div>
     <div class="nav-links">
       <a href="index.html#before-you-start">Workflow</a>
-      <a href="guide.html">Guide</a>
-      <a href="hands-on.html">Hands-on</a>
       <a href="inside-nfcore.html">Inside nf-core</a>
       <a class="active" href="documents.html">Documents</a>
-      <a href="faq.html">FAQ</a>
       <a href="../combined-guide/index.html">← All guides</a>
     </div>
   </nav>
   <main class="text-page">
     <section class="text-hero"><h1>Documents</h1><p>Matrix inputs, contrasts, profiles, outputs, and the boundary with exploratory workbench analysis.</p></section>
-    <section class="content-card"><h2>nf-core/differentialabundance v1.5.0</h2><p>nf-core/differentialabundance analyses feature-by-sample matrices and compares groups of observations to generate differential statistics, reports, optional gene set analysis, and optional Shiny-based exploration.</p><div class="official-link-grid"><a href="https://nf-co.re/differentialabundance/1.5.0/">Official page</a><a href="https://nf-co.re/differentialabundance/1.5.0/docs/usage/">Usage</a><a href="https://nf-co.re/differentialabundance/1.5.0/parameters/">Parameters</a><a href="https://nf-co.re/differentialabundance/1.5.0/docs/output/">Output</a></div></section>
+    <section class="content-card"><h2>nf-core/differentialabundance v2.0.0</h2><p>nf-core/differentialabundance analyses feature-by-sample matrices and compares groups of observations to generate differential statistics, reports, optional gene set analysis, and optional Shiny-based exploration.</p><div class="official-link-grid"><a href="https://nf-co.re/differentialabundance/2.0.0/">Official page</a><a href="https://nf-co.re/differentialabundance/2.0.0/docs/usage/">Usage</a><a href="https://nf-co.re/differentialabundance/2.0.0/parameters/">Parameters</a><a href="https://nf-co.re/differentialabundance/2.0.0/docs/output/">Output</a></div></section>
     <section class="content-card"><h2>Required input shape</h2><pre>sample,condition,batch
 CONTROL_REP1,control,A
 TREATMENT_REP1,treatment,A</pre><pre>gene_id	CONTROL_REP1	TREATMENT_REP1
@@ -25,6 +22,15 @@ GeneB	44	20</pre></section>
     <section class="content-card"><h2>Tucker Workbench boundary</h2><p>Use nf-core/differentialabundance for reproducible standard differential analysis. Use the downstream Workbench for local exploration, teaching, bespoke figures, and interpretation after the standard outputs exist.</p></section>
     <section class="content-card"><h2>Plant cautions</h2><ul><li>Gene IDs must match between matrix, GTF, and gene sets.</li><li>Non-model plant gene sets often need explicit mapping notes.</li><li>Keep batch variables in metadata even if they are not used in the first model.</li></ul></section>
     <section class="content-card" id="project-downloads"><h2>Project package downloads</h2><p>Use the template package for a clean new project, or the demo package to inspect the expected folder structure, scripts, configs, placeholder reports, and input examples.</p><div class="official-link-grid"><a href="demo/template_project_v1.0.0.zip">Download template project</a><a href="demo/demo_project_v1.0.0.zip">Download demo project</a></div></section>
+  
+    <section class="content-card" id="faq">
+      <h2>FAQ</h2>
+    </section>
+<section class="content-card"><h2>Is this just RNA-seq downstream?</h2><p>It can analyse RNA-seq matrices, but it is a standalone nf-core pipeline for feature-by-sample abundance matrices. In this hub it is visually grouped with RNA-seq because that is the most common entry point.</p></section>
+    <section class="content-card"><h2>Which profile should I use?</h2><p>For RNA-seq count matrices, start with <code>rnaseq,singularity</code>. Use limma or GSEA profiles only when the statistical plan and gene sets are ready.</p></section>
+    <section class="content-card"><h2>Can this replace the Workbench?</h2><p>No. This is the reproducible standard pipeline. The Workbench remains the interactive interpretation and custom reporting layer.</p></section>
+    <section class="content-card"><h2>Why are some folders empty before the run?</h2><p>The template only creates folders you fill manually. Nextflow creates <code>results/</code>, <code>work/</code>, and pipeline-specific subfolders during the run.</p></section>
+
   </main>
   <footer>Reproducible &middot; Versioned &middot; Plant-aware &middot; Phoenix-ready</footer>
 </body>

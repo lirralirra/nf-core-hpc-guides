@@ -3,39 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hands-on: first scRNA-seq project - scRNA-seq HPC Guide</title>
+  <meta http-equiv="refresh" content="0; url=index.html">
+  <title>scRNA-seq HPC Guide</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <nav class="site-nav product-nav" aria-label="Site navigation">
-    <div class="nav-brand"><div class="nav-title">scRNA-seq Guide</div><div class="nav-subtitle">Barcode-based single-cell or single-nucleus preprocessing on Phoenix.</div></div>
-    <div class="nav-links">
-      <a href="index.html#before-you-start">Workflow</a>
-      <a href="guide.html">Guide</a>
-      <a class="active" href="hands-on.html">Hands-on</a>
-      <a href="inside-nfcore.html">Inside nf-core</a>
-      <a href="documents.html">Documents</a>
-      <a href="faq.html">FAQ</a>
-      <a href="../combined-guide/index.html">← All guides</a>
-    </div>
-  </nav>
   <main class="text-page">
-    <section class="text-hero"><h1>Hands-on: first scRNA-seq project</h1><p>Use your own metadata and inputs; this repository intentionally ships no sequencing demo data.</p></section>
-    <section class="content-card"><h2>1. Prepare</h2><pre>mkdir -p scrna_project/{configs,input/fastq,input/reference,logs,scripts}
-cp templates/scrnaseq_params.yaml scrna_project/configs/
-cp templates/scrnaseq_samplesheet.csv scrna_project/input/
-cp scripts/{input_validate.sh,run.sh} scrna_project/scripts/</pre><p>Record chemistry, single-cell versus single-nucleus, expected cells, read structure, reference release, and any feature-barcode design.</p></section>
-    <section class="content-card"><h2>2. Validate sample identity</h2><pre>bash scripts/input_validate.sh input/scrnaseq_samplesheet.csv</pre><p>Do not infer chemistry or multiplexing from filenames. Match FASTQs back to the sample sheet and sequencing-provider record.</p></section>
-    <section class="content-card"><h2>3. Configure explicitly</h2><pre>input: "input/scrnaseq_samplesheet.csv"
-outdir: "results/scrnaseq"
-fasta: "input/reference/genome.fa"
-gtf: "input/reference/genes.gtf"
-protocol: "10XV3"
-aligner: "simpleaf"</pre><p>Use a protocol value supported by 4.1.0 and a reference contract compatible with the chosen aligner.</p></section>
-    <section class="content-card"><h2>4. Run and review</h2><pre>nextflow pull nf-core/scrnaseq -r 4.1.0
-sbatch scripts/run.sh
-tail -f logs/scrnaseq_*.log</pre><p>Start with library/read QC, barcode and UMI metrics, knee/inflection plots, cell calling, matrix dimensions, genes per cell, mitochondrial or organellar signal, and cross-sample consistency.</p></section>
+    <section class="content-card">
+      <h1>scRNA-seq HPC Guide</h1>
+      <p>This page has been consolidated. Continue to <a href="index.html">index.html</a>.</p>
+      <p><a href="../combined-guide/index.html">← All guides</a></p>
+    </section>
   </main>
-  <footer>Reproducible · Versioned · Plant-aware · Phoenix-ready</footer>
 </body>
 </html>

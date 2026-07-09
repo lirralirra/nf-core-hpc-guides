@@ -17,7 +17,7 @@ declare -A EXPECTED_VERSIONS=(
   [nf-core-smrnaseq-hpc-guide]=2.4.1
   [nf-core-scrnaseq-hpc-guide]=4.1.0
   [nf-core-rnasplice-hpc-guide]=1.0.4
-  [nf-core-differentialabundance-hpc-guide]=1.5.0
+  [nf-core-differentialabundance-hpc-guide]=2.0.0
 )
 
 fail=0

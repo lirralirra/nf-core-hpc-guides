@@ -1,20 +1,19 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>rnasplice operating guide - rnasplice HPC Guide</title><link rel="stylesheet" href="style.css"></head>
-<body><nav class="site-nav product-nav" aria-label="Site navigation">
-    <div class="nav-brand"><div class="nav-title">rnasplice Guide</div><div class="nav-subtitle">Alternative-splicing analysis with explicit design and annotation choices.</div></div>
-    <div class="nav-links">
-      <a href="index.html#before-you-start">Workflow</a>
-      <a class="active" href="guide.html">Guide</a>
-      <a href="hands-on.html">Hands-on</a>
-      <a href="inside-nfcore.html">Inside nf-core</a>
-      <a href="documents.html">Documents</a>
-      <a href="faq.html">FAQ</a>
-      <a href="../combined-guide/index.html">← All guides</a>
-    </div>
-  </nav><main class="text-page"><section class="text-hero"><h1>rnasplice operating guide</h1><p>Splicing is a separate biological question, not a more detailed expression result. Start only after replicate labels, strandedness, contrasts, FASTA, and GTF are verified.</p></section><section class="content-card"><h2>Operating principle</h2><p>Splicing is a separate biological question, not a more detailed expression result. Start only after replicate labels, strandedness, contrasts, FASTA, and GTF are verified.</p><div class="two-col"><div class="mini-block"><h3>Input source</h3><p>Choose FASTQ, BAM, or other supported source deliberately. This guide's runnable template uses FASTQ.</p></div><div class="mini-block"><h3>Analysis family</h3><p>Exon usage, transcript usage, and event-level methods answer different questions and can disagree without either being wrong.</p></div><div class="mini-block"><h3>Annotation</h3><p>Transcript and exon definitions come from the GTF. A mismatched or incomplete annotation changes the tested events.</p></div></div></section>
-<section class="content-card"><h2>Seven-step route</h2><ol><li>Create a project from the shipped templates.</li><li>Validate identifiers, files, and experimental design.</li><li>Keep pipeline parameters separate from Phoenix infrastructure.</li><li>Transfer inputs without renaming.</li><li>Pre-pull nf-core/rnasplice 1.0.4.</li><li>Submit through SLURM and resume only after correcting failures.</li><li>Review QC, outputs, and provenance before interpretation.</li></ol></section>
-<section class="content-card"><h2>Pinned run</h2><pre>nextflow run nf-core/rnasplice -r 1.0.4 \
-  -profile singularity \
-  -params-file configs/rnasplice_params.yaml \
-  -resume</pre><p>Use <code>-params-file</code> for pipeline parameters and <code>-c</code> only for executor, resource, cache, bind-path, and queue configuration.</p></section>
-<section class="content-card"><h2>Release gate</h2><p>Archive the samplesheet, contrasts, matrix or reads, reference metadata, params, logs, trace, timeline, report, software versions, warnings, and analyst acceptance decision.</p></section></main><footer>Reproducible · Versioned · Plant-aware · Phoenix-ready</footer></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="0; url=index.html">
+  <title>rnasplice HPC Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="text-page">
+    <section class="content-card">
+      <h1>rnasplice HPC Guide</h1>
+      <p>This page has been consolidated. Continue to <a href="index.html">index.html</a>.</p>
+      <p><a href="../combined-guide/index.html">← All guides</a></p>
+    </section>
+  </main>
+</body>
+</html>

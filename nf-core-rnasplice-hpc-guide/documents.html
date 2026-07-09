@@ -11,11 +11,8 @@
     <div class="nav-brand"><div class="nav-title">rnasplice Guide</div><div class="nav-subtitle">Alternative-splicing analysis with explicit design and annotation choices.</div></div>
     <div class="nav-links">
       <a href="index.html#before-you-start">Workflow</a>
-      <a href="guide.html">Guide</a>
-      <a href="hands-on.html">Hands-on</a>
       <a href="inside-nfcore.html">Inside nf-core</a>
       <a class="active" href="documents.html">Documents</a>
-      <a href="faq.html">FAQ</a>
       <a href="../combined-guide/index.html">← All guides</a>
     </div>
   </nav>
@@ -29,6 +26,15 @@ TREATMENT_REP1,input/fastq/treat_1_R1.fastq.gz,input/fastq/treat_1_R2.fastq.gz,f
 treatment_vs_control,treatment,control</pre></section>
     <section class="content-card"><h2>Plant cautions</h2><ul><li>Splicing calls are annotation-sensitive; weak transcript models can create misleading events.</li><li>Use the same FASTA/GTF family as the main RNA-seq run.</li><li>Inspect high-value splice events in a genome browser before final interpretation.</li></ul></section>
     <section class="content-card" id="project-downloads"><h2>Project package downloads</h2><p>Use the template package for a clean new project, or the demo package to inspect the expected folder structure, scripts, configs, placeholder reports, and input examples.</p><div class="official-link-grid"><a href="demo/template_project_v1.0.0.zip">Download template project</a><a href="demo/demo_project_v1.0.0.zip">Download demo project</a></div></section>
+  
+    <section class="content-card" id="faq">
+      <h2>FAQ</h2>
+    </section>
+<section class="content-card"><h2>Is rnasplice a replacement for RNA-seq?</h2><p>No. Run the main RNA-seq workflow for expression quantification. Use rnasplice when the biological question is alternative splicing.</p></section>
+    <section class="content-card"><h2>What input source should I use?</h2><p>Start with FASTQ when you need the full workflow and consistent references. Reusing BAM or Salmon outputs can work only when the reference and annotation match exactly.</p></section>
+    <section class="content-card"><h2>How many replicates do I need?</h2><p>Use a clear replicated contrast. Splicing methods are sensitive to noise and annotation quality, so weak designs should not be rescued by extra software.</p></section>
+    <section class="content-card"><h2>Why are some folders empty before the run?</h2><p>The template only creates folders you fill manually. Nextflow creates <code>results/</code>, <code>work/</code>, and pipeline-specific subfolders during the run.</p></section>
+
   </main>
   <footer>Reproducible &middot; Versioned &middot; Plant-aware &middot; Phoenix-ready</footer>
 </body>

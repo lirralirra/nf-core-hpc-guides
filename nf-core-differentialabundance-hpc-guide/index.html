@@ -26,11 +26,8 @@
     </div>
     <div class="nav-links">
       <a class="active" href="index.html#before-you-start">Workflow</a>
-      <a href="guide.html">Guide</a>
-      <a href="hands-on.html">Hands-on</a>
       <a href="inside-nfcore.html">Inside nf-core</a>
       <a href="documents.html">Documents</a>
-      <a href="faq.html">FAQ</a>
       <a href="../combined-guide/index.html">← All guides</a>
     </div>
   </nav>
@@ -47,13 +44,13 @@
         <button class="step-tab hpc" type="button" data-step="6"><span class="step-num">6</span><strong>Run &amp; Monitor</strong></button>
         <button class="step-tab local" type="button" data-step="7"><span class="step-num">7</span><strong>Download Results</strong></button>
       </div>
-      <div class="sidebar-documents" aria-label="Documentation"><a href="documents.html">Documents</a><a href="faq.html">FAQ</a><a href="../combined-guide/index.html">← All guides</a></div>
+      <div class="sidebar-documents" aria-label="Documentation"><a href="documents.html">Documents</a><a href="documents.html#faq">FAQ</a><a href="../combined-guide/index.html">← All guides</a></div>
       <div class="sidebar-downloads" aria-label="Version information">
         <h2>Versions</h2>
         <dl class="version-block" aria-label="Version information">
           <div><dt>Guide Version</dt><dd>v1.0.0</dd></div>
           <div><dt>Template Version</dt><dd>v1.0.0</dd></div>
-          <div><dt>Compatible nf-core/differentialabundance</dt><dd>1.5.0</dd></div>
+          <div><dt>Compatible nf-core/differentialabundance</dt><dd>2.0.0</dd></div>
           <div><dt>Last Updated</dt><dd>2026-07-09</dd></div>
         </dl>
       </div>
@@ -96,7 +93,7 @@
 </ul></details></div></article>
 
       <article class="step-detail" data-step-panel="3"><div class="step-title-row"><h2>Step 3 — Pipeline Configure</h2><span class="context-pill local-pill">Local</span></div><p class="step-purpose">Set study type, matrix, contrasts, GTF, and profile for the differential analysis route.</p><div class="action-notes-grid"><div class="action-block"><p><strong>What You Do:</strong></p><ol><li>Confirm study type and analysis profile, e.g. RNA-seq DESeq2 route.</li><li>Run:<pre data-shell="local">ANALYSIS_PROFILE=rnaseq bash scripts/configure.sh</pre></li><li>Review <code>configs/differentialabundance_params.yaml</code> before uploading.</li></ol></div><details class="notes-block pipeline-does-block"><summary>Configuration file</summary><pre>pipeline_name: "nf-core/differentialabundance"
-pipeline_version: "1.5.0"
+pipeline_version: "2.0.0"
 samplesheet: "input/differentialabundance_samplesheet.csv"
 params_file: "configs/differentialabundance_params.yaml"
 analysis_profile: "rnaseq"
@@ -106,9 +103,9 @@ hpc_project_dir: "/hpcfs/users/your_username/easy_differentialabundance_projects
 
       <article class="step-detail" data-step-panel="4"><div class="step-title-row"><h2>Step 4 — Upload to Phoenix</h2><span class="context-pill local-pill">Local</span></div><p class="step-purpose">Upload the prepared project folder to Phoenix with a resume-safe rsync helper.</p><div class="action-notes-grid"><div class="action-block"><p><strong>What You Do:</strong></p><ol><li>Confirm <code>hpc_user</code>, <code>hpc_host</code>, and <code>hpc_project_dir</code> in <code>configs/configure.yaml</code>.</li><li>Upload:<pre data-shell="local">bash scripts/upload_to_hpc.sh</pre></li></ol></div><details class="notes-block pipeline-does-block"><summary>What gets uploaded</summary><p>The script uploads inputs, configs, scripts, reports, and docs. It excludes <code>work/</code>, <code>results/</code>, <code>.nextflow</code>, and macOS <code>._*</code> files.</p></details></div></article>
 
-      <article class="step-detail" data-step-panel="5"><div class="step-title-row"><h2>Step 5 — Preflight Validation</h2><span class="context-pill hpc-pill">HPC</span></div><p class="step-purpose">Check the Phoenix environment, pull the pinned pipeline version, and run small validation before a full job.</p><div class="action-notes-grid"><div class="action-block"><p><strong>What You Do on Phoenix:</strong></p><ol><li>Go to the uploaded project folder.</li><li>Run the smoke test:<pre data-shell="hpc">sbatch scripts/smoke_run.sh</pre></li><li>Run a one-sample validation:<pre data-shell="hpc">sbatch scripts/one_sample_run.sh</pre></li></ol></div><details class="notes-block pipeline-does-block"><summary>What this checks</summary><ul><li>Nextflow and Apptainer modules.</li><li>Container cache paths and write permissions.</li><li>Whether <code>nf-core/differentialabundance -r 1.5.0</code> can be pulled and launched.</li></ul></details></div></article>
+      <article class="step-detail" data-step-panel="5"><div class="step-title-row"><h2>Step 5 — Preflight Validation</h2><span class="context-pill hpc-pill">HPC</span></div><p class="step-purpose">Check the Phoenix environment, pull the pinned pipeline version, and run small validation before a full job.</p><div class="action-notes-grid"><div class="action-block"><p><strong>What You Do on Phoenix:</strong></p><ol><li>Go to the uploaded project folder.</li><li>Run the smoke test:<pre data-shell="hpc">sbatch scripts/smoke_run.sh</pre></li><li>Run a one-sample validation:<pre data-shell="hpc">sbatch scripts/one_sample_run.sh</pre></li></ol></div><details class="notes-block pipeline-does-block"><summary>What this checks</summary><ul><li>Nextflow and Apptainer modules.</li><li>Container cache paths and write permissions.</li><li>Whether <code>nf-core/differentialabundance -r 2.0.0</code> can be pulled and launched.</li></ul></details></div></article>
 
-      <article class="step-detail" data-step-panel="6"><div class="step-title-row"><h2>Step 6 — Run &amp; Monitor</h2><span class="context-pill hpc-pill">HPC</span></div><p class="step-purpose">Submit the full nf-core/differentialabundance run to SLURM and monitor logs without overloading the login node.</p><div class="action-notes-grid"><div class="action-block"><p><strong>What You Do on Phoenix:</strong></p><ol><li>Launch the run:<pre data-shell="hpc">ANALYSIS_PROFILE=rnaseq sbatch scripts/run.sh</pre></li><li>Monitor:<pre data-shell="hpc">bash scripts/monitor_run.sh</pre></li></ol></div><details class="notes-block pipeline-does-block"><summary>Pipeline route</summary><p>The run is pinned to <code>nf-core/differentialabundance 1.5.0</code>, uses <code>-profile rnaseq,singularity</code>, and requires Nextflow 25.10.4 or newer.</p></details></div></article>
+      <article class="step-detail" data-step-panel="6"><div class="step-title-row"><h2>Step 6 — Run &amp; Monitor</h2><span class="context-pill hpc-pill">HPC</span></div><p class="step-purpose">Submit the full nf-core/differentialabundance run to SLURM and monitor logs without overloading the login node.</p><div class="action-notes-grid"><div class="action-block"><p><strong>What You Do on Phoenix:</strong></p><ol><li>Launch the run:<pre data-shell="hpc">ANALYSIS_PROFILE=rnaseq sbatch scripts/run.sh</pre></li><li>Monitor:<pre data-shell="hpc">bash scripts/monitor_run.sh</pre></li></ol></div><details class="notes-block pipeline-does-block"><summary>Pipeline route</summary><p>The run is pinned to <code>nf-core/differentialabundance 2.0.0</code>, uses <code>-profile rnaseq,singularity</code>, and requires Nextflow 25.10.4 or newer.</p></details></div></article>
 
       <article class="step-detail" data-step-panel="7"><div class="step-title-row"><h2>Step 7 — Download Results</h2><span class="context-pill local-pill">Local</span></div><p class="step-purpose">Download results, QC, logs, configs, and reproducibility files back to your local computer.</p><div class="action-notes-grid"><div class="action-block"><p><strong>What You Do:</strong></p><ol><li>Download:<pre data-shell="local">bash scripts/download_results.sh</pre></li><li>Optionally build a project report:<pre data-shell="local">Rscript scripts/make_report.R</pre></li></ol></div><details class="notes-block pipeline-does-block"><summary>Open first</summary><ul>                <li>Open the report and differential result tables first.</li>
                 <li>Confirm model variables, contrasts, adjusted p-values, and gene ID mapping before biological interpretation.</li>

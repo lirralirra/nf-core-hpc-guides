@@ -26,11 +26,8 @@
     </div>
     <div class="nav-links">
       <a class="active" href="index.html#before-you-start">Workflow</a>
-      <a href="guide.html">Guide</a>
-      <a href="hands-on.html">Hands-on</a>
       <a href="inside-nfcore.html">Inside nf-core</a>
       <a href="documents.html">Documents</a>
-      <a href="faq.html">FAQ</a>
       <a href="../combined-guide/index.html">← All guides</a>
     </div>
   </nav>
@@ -54,7 +51,7 @@
 
       <div class="sidebar-documents" aria-label="Documentation">
         <a href="documents.html">Documents</a>
-        <a href="faq.html">FAQ</a>
+        <a href="documents.html#faq">FAQ</a>
         <a href="../combined-guide/index.html">← All guides</a>
       </div>
 
@@ -203,7 +200,7 @@
               <ul>
                 <li><code>make_samplesheet.sh</code> scans <code>input/fastq/</code> and writes the required <code>sample,fastq_1</code> header.</li>
                 <li><code>input_validate.sh</code> checks the header, sample names, empty cells, and whether each FASTQ file exists.</li>
-                <li>Paired-end columns are intentionally rejected for nf-core/smrnaseq.</li>
+                <li>nf-core/smrnaseq is single-end: the samplesheet uses only <code>sample,fastq_1</code>. Any second-read column is unnecessary (the pipeline uses R1 only), so the template omits it.</li>
               </ul>
             </details>
           </div>

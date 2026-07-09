@@ -3,39 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hands-on: first methylseq project - methylseq HPC Guide</title>
+  <meta http-equiv="refresh" content="0; url=index.html">
+  <title>methylseq HPC Guide</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <nav class="site-nav product-nav" aria-label="Site navigation">
-    <div class="nav-brand"><div class="nav-title">methylseq Guide</div><div class="nav-subtitle">Converted-read DNA methylation analysis for plant projects on Phoenix.</div></div>
-    <div class="nav-links">
-      <a href="index.html#before-you-start">Workflow</a>
-      <a href="guide.html">Guide</a>
-      <a class="active" href="hands-on.html">Hands-on</a>
-      <a href="inside-nfcore.html">Inside nf-core</a>
-      <a href="documents.html">Documents</a>
-      <a href="faq.html">FAQ</a>
-      <a href="../combined-guide/index.html">← All guides</a>
-    </div>
-  </nav>
   <main class="text-page">
-    <section class="text-hero"><h1>Hands-on: first methylseq project</h1><p>Use your own metadata and inputs; this repository intentionally ships no sequencing demo data.</p></section>
-    <section class="content-card"><h2>1. Prepare</h2><pre>mkdir -p methyl_project/{configs,input/fastq,input/reference,logs,scripts}
-cp templates/methylseq_{params.yaml,samplesheet.csv} methyl_project/configs/ 2>/dev/null || true
-cp scripts/{input_validate.sh,run.sh} methyl_project/scripts/</pre><p>Move the samplesheet into input/ if copied beside the params file. Record library chemistry, conversion method, read layout, reference release, and checksums.</p></section>
-    <section class="content-card"><h2>2. Validate the four-column sheet</h2><pre>sample,fastq_1,fastq_2,genome
-control,input/fastq/control_R1.fastq.gz,input/fastq/control_R2.fastq.gz,
-treated,input/fastq/treated_R1.fastq.gz,input/fastq/treated_R2.fastq.gz,</pre><p>Repeated rows with one sample name are sequencing runs to concatenate, not biological replicates. Biological replicates need distinct sample identifiers.</p></section>
-    <section class="content-card"><h2>3. Configure</h2><pre>input: "input/methylseq_samplesheet.csv"
-outdir: "results/methylseq"
-fasta: "input/reference/genome.fa"
-aligner: "bismark"</pre><p>Use TAPS only with a compatible route. Do not guess chemistry from filenames.</p></section>
-    <section class="content-card"><h2>4. Run on Phoenix</h2><pre>module load Nextflow/25.10.2
-module load Apptainer/1.2.5-GCCcore-12.3.0
-nextflow pull nf-core/methylseq -r 4.2.0
-sbatch scripts/run.sh</pre><p>Check current module names. Submit through SLURM and retain pipeline_info, MultiQC, calls, logs, trace, timeline, params, and reference metadata.</p></section>
+    <section class="content-card">
+      <h1>methylseq HPC Guide</h1>
+      <p>This page has been consolidated. Continue to <a href="index.html">index.html</a>.</p>
+      <p><a href="../combined-guide/index.html">← All guides</a></p>
+    </section>
   </main>
-  <footer>Reproducible · Versioned · Plant-aware · Phoenix-ready</footer>
 </body>
 </html>

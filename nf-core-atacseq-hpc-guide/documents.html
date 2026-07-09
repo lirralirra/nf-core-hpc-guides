@@ -14,11 +14,8 @@
     </div>
     <div class="nav-links">
       <a href="index.html#before-you-start">Workflow</a>
-      <a href="guide.html">Guide</a>
-      <a href="hands-on.html">Hands-on</a>
       <a href="inside-nfcore.html">Inside nf-core</a>
       <a class="active" href="documents.html">Documents</a>
-      <a href="faq.html">FAQ</a>
       <a href="../combined-guide/index.html">← All guides</a>
     </div>
   </nav>
@@ -110,6 +107,45 @@ sbatch scripts/run.sh</pre>
         <a href="demo/demo_project_v1.0.0.zip">Download demo project</a>
       </div>
     </section>
+  
+    <section class="content-card" id="faq">
+      <h2>FAQ</h2>
+    </section>
+<section class="content-card">
+      <h2>Is ATAC-seq the right guide for CUT&amp;Run or ChIP-style data?</h2>
+      <p>No. ATAC-seq measures open chromatin. CUT&amp;Run and CUT&amp;Tag measure protein-DNA binding and should use the CUT&amp;Run guide in this hub.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Do I need controls?</h2>
+      <p>Controls are optional in nf-core/atacseq. If controls are part of the experiment, use the six-column samplesheet with <code>control</code> and <code>control_replicate</code>, then set <code>with_control: true</code>.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Which aligner should I start with?</h2>
+      <p>For a clean plant paired-end ATAC-seq project, start with the guide default unless there is a strong reason to change. The official pipeline supports several aligners, but changing aligner also changes expectations around speed, reference indexes, and comparability.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>What QC should I open first?</h2>
+      <p>Open MultiQC and ataqv first. Check fragment-size periodicity, TSS enrichment, mapping rate, duplicate rate, organellar read fraction, peak counts, and replicate clustering before interpreting peaks biologically.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Can I use a human blacklist for plant data?</h2>
+      <p>No. A blacklist must match the genome build and species. If no trustworthy plant blacklist exists, leave it blank and record that decision in the project notes.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Why use <code>-params-file</code> instead of <code>-c</code>?</h2>
+      <p>nf-core recommends keeping biological pipeline parameters in the command line or a params file. Use <code>-c</code> only for infrastructure configuration such as executor and resource settings.</p>
+    </section>
+
+    <section class="content-card">
+      <h2>Why are some folders empty before the run?</h2>
+      <p>The template only creates folders that you fill manually, such as <code>configs/</code>, <code>input/fastq/</code>, <code>input/reference/</code>, <code>input/annotation/</code>, and <code>logs/</code>. Do not pre-build the nf-core output layout. Nextflow creates <code>results/</code>, <code>work/</code>, and pipeline-specific subfolders during the run.</p>
+    </section>
+
   </main>
 
   <footer>Reproducible &middot; Versioned &middot; Plant-aware &middot; Phoenix-ready</footer>

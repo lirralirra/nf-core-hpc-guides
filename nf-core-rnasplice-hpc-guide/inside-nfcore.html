@@ -4,11 +4,8 @@
     <div class="nav-brand"><div class="nav-title">rnasplice Guide</div><div class="nav-subtitle">Alternative-splicing analysis with explicit design and annotation choices.</div></div>
     <div class="nav-links">
       <a href="index.html#before-you-start">Workflow</a>
-      <a href="guide.html">Guide</a>
-      <a href="hands-on.html">Hands-on</a>
       <a class="active" href="inside-nfcore.html">Inside nf-core</a>
       <a href="documents.html">Documents</a>
-      <a href="faq.html">FAQ</a>
       <a href="../combined-guide/index.html">← All guides</a>
     </div>
   </nav><main class="text-page"><section class="text-hero"><h1>Inside nf-core/rnasplice</h1><p>Understand the pipeline stages, assumptions, and analyst-owned decisions.</p></section><section class="content-card"><h2>Pipeline identity</h2><p>This guide pins <code>nf-core/rnasplice 1.0.4</code>. Reproducible automation preserves decisions; it does not make those decisions biologically correct.</p></section><section class="content-card"><h2>Shared preprocessing</h2><p>The workflow checks reads, aligns or consumes supported upstream alignments, quantifies exon/transcript/event evidence, and distributes the design to selected statistical methods.</p></section><section class="content-card"><h2>Method families</h2><p>DEXSeq/edgeR-style exon usage, DTU methods, rMATS events, and SUPPA-style events operate on different units and assumptions. Do not merge their p-values into one undifferentiated result.</p></section><section class="content-card"><h2>Design sensitivity</h2><p>Condition labels, strandedness, replicate structure, contrast direction, annotation, and filtering determine the tested model. Technical lanes are not biological replicates.</p></section><section class="content-card"><h2>Downstream boundary</h2><p>Prioritize events using effect size, adjusted significance, read support, transcript structure, and biological plausibility; validate important events independently.</p></section><section class="content-card"><h2>Provenance boundary</h2><p>Keep execution provenance together with experimental design, reference/database releases, QC warnings, and the interpretation record.</p></section></main><footer>Reproducible · Versioned · Plant-aware · Phoenix-ready</footer></body></html>

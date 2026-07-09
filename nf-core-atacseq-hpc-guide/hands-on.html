@@ -3,78 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hands-on - ATAC-seq HPC Guide</title>
+  <meta http-equiv="refresh" content="0; url=index.html">
+  <title>ATAC-seq HPC Guide</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <nav class="site-nav product-nav" aria-label="Site navigation">
-    <div class="nav-brand"><div class="nav-title">ATAC-seq Guide</div><div class="nav-subtitle">A concrete Phoenix exercise using the shipped templates and your own FASTQ files.</div></div>
-    <div class="nav-links">
-      <a href="index.html#before-you-start">Workflow</a>
-      <a href="guide.html">Guide</a>
-      <a class="active" href="hands-on.html">Hands-on</a>
-      <a href="inside-nfcore.html">Inside nf-core</a>
-      <a href="documents.html">Documents</a>
-      <a href="faq.html">FAQ</a>
-      <a href="../combined-guide/index.html">← All guides</a>
-    </div>
-  </nav>
   <main class="text-page">
-    <section class="text-hero"><h1>Hands-on: first ATAC-seq project</h1><p>Use real project metadata and references; this repository intentionally ships no demo FASTQ data.</p></section>
     <section class="content-card">
-      <h2>1. Create the local project</h2>
-      <pre>mkdir -p barley_atac/{configs,input/fastq,input/reference,input/annotation,logs,scripts}
-cp templates/atacseq_params.yaml barley_atac/configs/
-cp templates/atacseq_samplesheet.csv barley_atac/input/
-cp scripts/{input_validate.sh,run.sh} barley_atac/scripts/</pre>
-      <p>Copy FASTQs, a genome FASTA, and its matching GTF into the named input folders. Record source URLs, release identifiers, checksums, and chromosome naming in <code>reference_metadata.txt</code>.</p>
-    </section>
-    <section class="content-card">
-      <h2>2. Describe replicates exactly</h2>
-      <pre>sample,fastq_1,fastq_2,replicate
-control,input/fastq/control_r1_R1.fastq.gz,input/fastq/control_r1_R2.fastq.gz,1
-treated,input/fastq/treated_r1_R1.fastq.gz,input/fastq/treated_r1_R2.fastq.gz,1
-treated,input/fastq/treated_r2_R1.fastq.gz,input/fastq/treated_r2_R2.fastq.gz,2</pre>
-      <p>Two lanes from one biological replicate use repeated rows with the same sample and replicate number. Two biological replicates use different replicate numbers. If controls are explicitly used for peak calling, switch to the supplied six-column template.</p>
-    </section>
-    <section class="content-card">
-      <h2>3. Validate before transfer</h2>
-      <pre>cd barley_atac
-bash scripts/input_validate.sh input/atacseq_samplesheet.csv
-find input -type f -maxdepth 3 -print
-shasum -a 256 input/reference/genome.fa input/annotation/genes.gtf</pre>
-      <p>Stop on a missing mate, duplicate sample/replicate mistake, inconsistent control reference, or FASTA/GTF naming mismatch. Validation cannot decide whether the biological labels are correct; compare them with the experimental record.</p>
-    </section>
-    <section class="content-card">
-      <h2>4. Configure and upload</h2>
-      <pre>input: "input/atacseq_samplesheet.csv"
-outdir: "results/atacseq"
-fasta: "input/reference/genome.fa"
-gtf: "input/annotation/genes.gtf"
-read_length: 150
-with_control: false
-save_reference: true</pre>
-      <pre>rsync -avL --partial barley_atac/ \
-  your_username@p2-log-2.hpc.adelaide.edu.au:/hpcfs/users/your_username/easy_atacseq_projects/barley_atac/</pre>
-    </section>
-    <section class="content-card">
-      <h2>5. Preflight and submit on Phoenix</h2>
-      <pre>cd /hpcfs/users/your_username/easy_atacseq_projects/barley_atac
-module load Nextflow/25.10.2
-module load Apptainer/1.2.5-GCCcore-12.3.0
-export NXF_OPTS='-Xms1g -Xmx4g'
-nextflow pull nf-core/atacseq -r 2.1.2
-sbatch scripts/run.sh</pre>
-      <p>Check current Phoenix module names rather than treating the example module versions as permanent. Submit the driver through SLURM; do not run a full analysis on the login node.</p>
-    </section>
-    <section class="content-card">
-      <h2>6. Observe, resume, review</h2>
-      <pre>squeue -u "$USER"
-tail -f logs/atacseq_*.log
-grep -E 'ERROR|WARN' .nextflow.log | tail -50</pre>
-      <p>Correct the cause before resubmitting with resume. When complete, review MultiQC and ataqv first, then peaks, consensus counts, bigWigs, replicate clustering, and organellar signal. Archive the params, logs, reports, software versions, trace, timeline, and reference metadata with the accepted outputs.</p>
+      <h1>ATAC-seq HPC Guide</h1>
+      <p>This page has been consolidated. Continue to <a href="index.html">index.html</a>.</p>
+      <p><a href="../combined-guide/index.html">← All guides</a></p>
     </section>
   </main>
-  <footer>Reproducible · Versioned · Plant-aware · Phoenix-ready</footer>
 </body>
 </html>

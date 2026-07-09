@@ -3,38 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>smRNA-seq operating guide - smRNA-seq HPC Guide</title>
+  <meta http-equiv="refresh" content="0; url=index.html">
+  <title>smRNA-seq HPC Guide</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <nav class="site-nav product-nav" aria-label="Site navigation">
-    <div class="nav-brand"><div class="nav-title">smRNA-seq Guide</div><div class="nav-subtitle">Small-RNA preprocessing and first-pass quantification with plant-aware boundaries.</div></div>
-    <div class="nav-links">
-      <a href="index.html#before-you-start">Workflow</a>
-      <a class="active" href="guide.html">Guide</a>
-      <a href="hands-on.html">Hands-on</a>
-      <a href="inside-nfcore.html">Inside nf-core</a>
-      <a href="documents.html">Documents</a>
-      <a href="faq.html">FAQ</a>
-      <a href="../combined-guide/index.html">← All guides</a>
-    </div>
-  </nav>
   <main class="text-page">
-    <section class="text-hero"><h1>smRNA-seq operating guide</h1><p>Adapter sequence, library kit, protocol profile, UMI design, and expected size classes are primary inputs—not cleanup details.</p></section>
-    <section class="content-card"><h2>Operating principle</h2><p>Adapter sequence, library kit, protocol profile, UMI design, and expected size classes are primary inputs—not cleanup details.</p><div class="two-col"><div class="mini-block"><h3>Protocol profile</h3><p>Select the profile that matches the actual kit, such as illumina, nextflex, qiaseq, or cats. Do not infer it from a sequencer name.</p></div><div class="mini-block"><h3>Adapter and UMI</h3><p>Confirm the adapter and any UMI structure from the library-prep record before trimming.</p></div><div class="mini-block"><h3>Scope</h3><p>Use nf-core/smrnaseq for QC and miRNA/isomiR-oriented first-pass outputs; specialist plant siRNA, phasiRNA, TE-siRNA, and RdDM questions need downstream workflows.</p></div></div></section>
-    <section class="content-card"><h2>Seven-step route</h2><ol><li>Create the project.</li><li>Validate inputs and experimental metadata.</li><li>Configure biological parameters separately from infrastructure.</li><li>Transfer the project intact.</li><li>Pre-pull nf-core/smrnaseq 2.4.1 and validate Phoenix.</li><li>Submit through SLURM, monitor evidence, and resume safely.</li><li>Review QC and archive provenance before interpretation.</li></ol></section>
-    <section class="content-card"><h2>Project contract</h2><pre>smrna_project/
-├── configs/smrnaseq_params.yaml
-├── input/fastq/
-├── input/smrnaseq_samplesheet.csv
-├── input/reference/
-├── logs/
-└── scripts/</pre><p>Keep the params file, samplesheet, reference metadata, checksums, logs, pipeline_info, trace, timeline, report, software versions, and accepted outputs together.</p></section>
-    <section class="content-card"><h2>Pinned run</h2><pre>nextflow run nf-core/smrnaseq -r 2.4.1 \
-  -profile singularity \
-  -params-file configs/smrnaseq_params.yaml \
-  -resume</pre><p>Use <code>-params-file</code> for pipeline parameters. Use <code>-c</code> only for executor, queue, bind/cache paths, resources, and other infrastructure.</p></section>
+    <section class="content-card">
+      <h1>smRNA-seq HPC Guide</h1>
+      <p>This page has been consolidated. Continue to <a href="index.html">index.html</a>.</p>
+      <p><a href="../combined-guide/index.html">← All guides</a></p>
+    </section>
   </main>
-  <footer>Reproducible · Versioned · Plant-aware · Phoenix-ready</footer>
 </body>
 </html>

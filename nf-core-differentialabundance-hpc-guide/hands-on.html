@@ -1,19 +1,19 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hands-on: first differentialabundance project - differentialabundance HPC Guide</title><link rel="stylesheet" href="style.css"></head>
-<body><nav class="site-nav product-nav" aria-label="Site navigation">
-    <div class="nav-brand"><div class="nav-title">differentialabundance Guide</div><div class="nav-subtitle">Reproducible matrix-based differential analysis and reporting.</div></div>
-    <div class="nav-links">
-      <a href="index.html#before-you-start">Workflow</a>
-      <a href="guide.html">Guide</a>
-      <a class="active" href="hands-on.html">Hands-on</a>
-      <a href="inside-nfcore.html">Inside nf-core</a>
-      <a href="documents.html">Documents</a>
-      <a href="faq.html">FAQ</a>
-      <a href="../combined-guide/index.html">← All guides</a>
-    </div>
-  </nav><main class="text-page"><section class="text-hero"><h1>Hands-on: first differentialabundance project</h1><p>Use real project metadata; the repository ships shape templates, not analysis-ready evidence.</p></section><section class="content-card"><h2>1. Prepare</h2><pre>mkdir -p differential_project/{configs,input/annotation,logs,scripts}
-cp templates/differentialabundance_params.yaml differential_project/configs/
-cp templates/{differentialabundance_samplesheet.csv,differentialabundance_contrasts.yaml,gene_counts_matrix.tsv} differential_project/input/
-cp scripts/{input_validate.sh,run.sh} differential_project/scripts/</pre><p>Replace the tiny shape examples with real data. Keep sample and gene identifiers byte-for-byte consistent.</p></section><section class="content-card"><h2>2. Validate the three-way contract</h2><pre>bash scripts/input_validate.sh   input/differentialabundance_samplesheet.csv   input/differentialabundance_contrasts.yaml   input/gene_counts_matrix.tsv</pre><p>Inspect contrast direction: positive effects represent target relative to reference.</p></section><section class="content-card"><h2>3. Use a compatible Nextflow</h2><pre>module load Nextflow/25.10.4
-nextflow pull nf-core/differentialabundance -r 1.5.0
-sbatch scripts/run.sh</pre><p>Version 1.5.0 requires Nextflow 25.10.4 or newer. Confirm the current Phoenix module before submission.</p></section><section class="content-card"><h2>4. Review</h2><pre>tail -f logs/differentialabundance_*.log</pre><p>Review sample QC, filtering, PCA/clustering, model design, contrast tables, effect sizes, adjusted p-values, gene-set analysis, report warnings, and pipeline provenance.</p></section></main><footer>Reproducible · Versioned · Plant-aware · Phoenix-ready</footer></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="0; url=index.html">
+  <title>differentialabundance HPC Guide</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="text-page">
+    <section class="content-card">
+      <h1>differentialabundance HPC Guide</h1>
+      <p>This page has been consolidated. Continue to <a href="index.html">index.html</a>.</p>
+      <p><a href="../combined-guide/index.html">← All guides</a></p>
+    </section>
+  </main>
+</body>
+</html>

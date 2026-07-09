@@ -39,6 +39,7 @@ module load "$NEXTFLOW_MODULE" 2> /dev/null || true
 module load "$APPTAINER_MODULE" 2> /dev/null || true
 
 export NXF_OPTS="${NXF_OPTS:--Xms1g -Xmx4g}"
+export NXF_OFFLINE='true'
 export NXF_APPTAINER_CACHEDIR="${NXF_APPTAINER_CACHEDIR:-$CACHE_DIR}"
 export NXF_SINGULARITY_CACHEDIR="${NXF_SINGULARITY_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
 export APPTAINER_CACHEDIR="${APPTAINER_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
@@ -56,6 +57,7 @@ fi
 
 cmd=(nextflow run nf-core/methylseq
   -r "$PIPELINE_VERSION"
+  -offline
   -profile "$PROFILE"
   -params-file "$PARAMS_FILE"
   -work-dir "$WORKDIR")

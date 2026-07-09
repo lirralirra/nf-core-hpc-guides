@@ -8,6 +8,13 @@
 # #SBATCH --account=<account>
 set -euo pipefail
 
+# NOTE (air-gapped clusters): this smoke test uses nf-core's built-in `test`
+# profile, which downloads test data from GitHub and containers from quay.io.
+# It REQUIRES internet and will NOT run on an offline compute node. It is
+# OPTIONAL: run it only where internet is available (e.g. an interactive
+# login-node session with `bash scripts/smoke_run.sh`), or skip it entirely and
+# use one_sample_run.sh (your real data, fully offline) as pre-run validation.
+
 CONFIG="${CONFIG:-configs/configure.yaml}"
 get_config() {
   [[ -f "$CONFIG" ]] || return 0
@@ -17,7 +24,7 @@ get_config() {
 REPORT="reports/smoke_test_report.md"
 mkdir -p checks reports logs work
 PIPELINE_VERSION="${PIPELINE_VERSION:-$(get_config pipeline_version)}"
-PIPELINE_VERSION="${PIPELINE_VERSION:-1.5.0}"
+PIPELINE_VERSION="${PIPELINE_VERSION:-2.0.0}"
 CONTAINER_PROFILE="${CONTAINER_PROFILE:-$(get_config container_profile)}"
 CONTAINER_PROFILE="${CONTAINER_PROFILE:-singularity}"
 ANALYSIS_PROFILE="${ANALYSIS_PROFILE:-$(get_config analysis_profile)}"

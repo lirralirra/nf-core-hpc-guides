@@ -17,7 +17,7 @@ get_config() {
 }
 
 PIPELINE_VERSION="${PIPELINE_VERSION:-$(get_config pipeline_version)}"
-PIPELINE_VERSION="${PIPELINE_VERSION:-1.5.0}"
+PIPELINE_VERSION="${PIPELINE_VERSION:-2.0.0}"
 CONTAINER_PROFILE="${CONTAINER_PROFILE:-$(get_config container_profile)}"
 CONTAINER_PROFILE="${CONTAINER_PROFILE:-singularity}"
 ANALYSIS_PROFILE="${ANALYSIS_PROFILE:-$(get_config analysis_profile)}"
@@ -41,6 +41,7 @@ module load "$NEXTFLOW_MODULE" 2> /dev/null || true
 module load "$APPTAINER_MODULE" 2> /dev/null || true
 
 export NXF_OPTS="${NXF_OPTS:--Xms1g -Xmx4g}"
+export NXF_OFFLINE='true'
 export NXF_APPTAINER_CACHEDIR="${NXF_APPTAINER_CACHEDIR:-$CACHE_DIR}"
 export NXF_SINGULARITY_CACHEDIR="${NXF_SINGULARITY_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
 export APPTAINER_CACHEDIR="${APPTAINER_CACHEDIR:-$NXF_APPTAINER_CACHEDIR}"
@@ -58,6 +59,7 @@ fi
 
 cmd=(nextflow run nf-core/differentialabundance
   -r "$PIPELINE_VERSION"
+  -offline
   -profile "${ANALYSIS_PROFILE},${CONTAINER_PROFILE}"
   -params-file "$PARAMS_FILE"
   -work-dir "$WORKDIR")
