@@ -1,0 +1,8 @@
+chrDemo1	GingerIsland	gene	1	180	.	+	.	gene_id "GI_DEMO_GENE001"; gene_name "DemoGeneA";
+chrDemo1	GingerIsland	transcript	1	180	.	+	.	gene_id "GI_DEMO_GENE001"; transcript_id "GI_DEMO_TX001"; gene_name "DemoGeneA";
+chrDemo1	GingerIsland	exon	1	90	.	+	.	gene_id "GI_DEMO_GENE001"; transcript_id "GI_DEMO_TX001"; exon_number "1";
+chrDemo1	GingerIsland	exon	120	180	.	+	.	gene_id "GI_DEMO_GENE001"; transcript_id "GI_DEMO_TX001"; exon_number "2";
+chrDemo2	GingerIsland	gene	1	160	.	-	.	gene_id "GI_DEMO_GENE002"; gene_name "DemoGeneB";
+chrDemo2	GingerIsland	transcript	1	160	.	-	.	gene_id "GI_DEMO_GENE002"; transcript_id "GI_DEMO_TX002"; gene_name "DemoGeneB";
+chrDemo2	GingerIsland	exon	1	80	.	-	.	gene_id "GI_DEMO_GENE002"; transcript_id "GI_DEMO_TX002"; exon_number "1";
+chrDemo2	GingerIsland	exon	100	160	.	-	.	gene_id "GI_DEMO_GENE002"; transcript_id "GI_DEMO_TX002"; exon_number "2";

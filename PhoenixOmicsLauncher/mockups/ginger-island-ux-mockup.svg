@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="960" viewBox="0 0 1440 960">
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#1d4d35" flood-opacity="0.12"/>
+    </filter>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#367DB0" flood-opacity="0.11"/>
+    </filter>
+    <style>
+      .bg { fill: #f7fbf8; }
+      .panel { fill: #ffffff; stroke: #d9e8df; stroke-width: 1; filter: url(#shadow); }
+      .subpanel { fill: #f8fcf9; stroke: #d9e8df; stroke-width: 1; }
+      .ink { fill: #173126; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      .muted { fill: #64776e; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      .mono { fill: #53665f; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .small { font-size: 13px; }
+      .tiny { font-size: 11px; }
+      .label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+      .title { font-size: 28px; font-weight: 760; }
+      .h2 { font-size: 18px; font-weight: 760; }
+      .h3 { font-size: 15px; font-weight: 740; }
+      .chipText { fill: #173126; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 650; }
+      .whiteText { fill: #fff; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-weight: 760; }
+      .line { stroke: #d9e8df; stroke-width: 1; }
+      .accentLine { stroke: #3D9F3C; stroke-width: 3; stroke-linecap: round; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1440" height="960"/>
+  <circle cx="1200" cy="90" r="260" fill="#9DC7DD" opacity="0.18"/>
+  <circle cx="1160" cy="825" r="280" fill="#9ED17B" opacity="0.16"/>
+  <circle cx="90" cy="850" r="230" fill="#367DB0" opacity="0.08"/>
+
+  <rect x="28" y="28" width="230" height="904" rx="28" fill="#ffffff" stroke="#d9e8df" filter="url(#soft)"/>
+  <rect x="56" y="58" width="52" height="52" rx="16" fill="#3D9F3C"/>
+  <circle cx="86" cy="82" r="17" fill="#9ED17B" opacity=".95"/>
+  <circle cx="73" cy="93" r="10" fill="#9DC7DD"/>
+  <text x="122" y="78" class="ink" font-size="20" font-weight="800">Ginger</text>
+  <text x="122" y="101" class="muted" font-size="16" font-weight="680">Island</text>
+  <text x="56" y="150" class="label muted">Workspace pair</text>
+  <rect x="52" y="168" width="178" height="74" rx="16" fill="#f3faf4" stroke="#cbe6ce"/>
+  <text x="70" y="193" class="h3 ink">Local</text>
+  <text x="70" y="216" class="mono tiny">~/GingerIsland</text>
+  <rect x="52" y="254" width="178" height="74" rx="16" fill="#f3f8fb" stroke="#c9e2ef"/>
+  <text x="70" y="279" class="h3 ink">HPC</text>
+  <text x="70" y="302" class="mono tiny">/hpcfs/.../GingerIsland</text>
+  <text x="56" y="368" class="label muted">Flow</text>
+  <g font-size="14" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+    <rect x="52" y="388" width="178" height="42" rx="12" fill="#3D9F3C"/><text x="72" y="414" class="whiteText">1 Project</text>
+    <rect x="52" y="438" width="178" height="42" rx="12" fill="#eef7ef"/><text x="72" y="464" fill="#2d6d2c" font-weight="700">2 Sample review</text>
+    <rect x="52" y="488" width="178" height="42" rx="12" fill="#f3f8fb"/><text x="72" y="514" fill="#2d658f" font-weight="700">3 Run review</text>
+    <rect x="52" y="538" width="178" height="42" rx="12" fill="#f8fbfd"/><text x="72" y="564" fill="#657b86" font-weight="700">4 Submit</text>
+    <rect x="52" y="588" width="178" height="42" rx="12" fill="#f8fbfd"/><text x="72" y="614" fill="#657b86" font-weight="700">5 Results QC</text>
+  </g>
+  <rect x="54" y="818" width="174" height="82" rx="18" fill="#173126"/>
+  <text x="72" y="846" class="whiteText" font-size="14">Phoenix login</text>
+  <text x="72" y="872" fill="#9DC7DD" font-family="ui-monospace, Menlo, monospace" font-size="12">p2-log-2</text>
+  <text x="72" y="892" fill="#9ED17B" font-family="ui-monospace, Menlo, monospace" font-size="12">p2-log-1 backup</text>
+
+  <text x="300" y="70" class="title ink">Project intake</text>
+  <text x="300" y="99" class="muted" font-size="16">Scan one project folder, infer sample metadata, then confirm before creating the run.</text>
+  <rect x="1120" y="46" width="236" height="44" rx="22" fill="#ffffff" stroke="#d9e8df"/>
+  <circle cx="1145" cy="68" r="8" fill="#3D9F3C"/>
+  <circle cx="1172" cy="68" r="8" fill="#9ED17B"/>
+  <circle cx="1199" cy="68" r="8" fill="#367DB0"/>
+  <circle cx="1226" cy="68" r="8" fill="#9DC7DD"/>
+  <text x="1250" y="73" class="muted small">UMAP palette</text>
+
+  <rect x="300" y="126" width="660" height="178" rx="26" class="panel"/>
+  <text x="328" y="164" class="h2 ink">Project folder scan</text>
+  <text x="328" y="189" class="muted small">User selects a parent folder. Ginger Island proposes FASTQ, reference, annotation, and sample metadata.</text>
+  <rect x="328" y="216" width="580" height="48" rx="14" fill="#f5faf6" stroke="#cfe5d4"/>
+  <text x="348" y="246" class="mono small">/hpcfs/users/a1659073/GingerIsland/projects/oat_oil_gene_analysis</text>
+  <rect x="770" y="226" width="120" height="28" rx="14" fill="#3D9F3C"/>
+  <text x="801" y="245" class="whiteText" font-size="12">Scan</text>
+  <g>
+    <rect x="328" y="278" width="126" height="32" rx="16" fill="#eaf7eb"/><text x="350" y="299" class="chipText">30 FASTQ pairs</text>
+    <rect x="462" y="278" width="116" height="32" rx="16" fill="#eef7f9"/><text x="484" y="299" class="chipText">1 genome.fa</text>
+    <rect x="586" y="278" width="108" height="32" rx="16" fill="#f3f8e9"/><text x="608" y="299" class="chipText">1 genes.gtf</text>
+    <rect x="702" y="278" width="162" height="32" rx="16" fill="#fff6df"/><text x="724" y="299" class="chipText">Needs treatment review</text>
+  </g>
+
+  <rect x="988" y="126" width="368" height="178" rx="26" class="panel"/>
+  <text x="1016" y="164" class="h2 ink">Run profile</text>
+  <text x="1016" y="191" class="mono small">nf-core/rnaseq 3.26.0</text>
+  <line x1="1016" y1="210" x2="1326" y2="210" class="line"/>
+  <text x="1016" y="236" class="muted small">Samplesheet</text>
+  <text x="1118" y="236" class="mono small">sample, fastq_1, fastq_2, strandedness</text>
+  <text x="1016" y="263" class="muted small">Params</text>
+  <text x="1118" y="263" class="mono small">-params-file configs/params.yaml</text>
+  <text x="1016" y="290" class="muted small">No DE claim</text>
+  <text x="1118" y="290" class="mono small">QC + expression matrices</text>
+
+  <rect x="300" y="332" width="1056" height="334" rx="30" class="panel"/>
+  <text x="328" y="372" class="h2 ink">Sample sheet review</text>
+  <text x="328" y="398" class="muted small">Treatment metadata is editable here. Auto-inference is visible, never hidden.</text>
+  <rect x="1118" y="354" width="110" height="34" rx="17" fill="#367DB0"/>
+  <text x="1142" y="376" class="whiteText" font-size="12">Infer</text>
+  <rect x="1238" y="354" width="86" height="34" rx="17" fill="#eef7f9" stroke="#c5dce8"/>
+  <text x="1261" y="376" class="chipText">Export</text>
+  <line x1="328" y1="424" x2="1324" y2="424" class="line"/>
+  <text x="344" y="450" class="label muted">Sample</text>
+  <text x="542" y="450" class="label muted">Genotype</text>
+  <text x="688" y="450" class="label muted">Treatment</text>
+  <text x="842" y="450" class="label muted">Timepoint</text>
+  <text x="982" y="450" class="label muted">Replicate</text>
+  <text x="1115" y="450" class="label muted">Status</text>
+  <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14">
+    <rect x="328" y="466" width="996" height="46" rx="14" fill="#fbfdfb"/>
+    <text x="344" y="494" class="ink" font-weight="700">Bilby_4DAP_rep1</text>
+    <rect x="542" y="476" width="92" height="26" rx="13" fill="#eaf7eb"/><text x="568" y="494" fill="#286f2b" font-weight="700">Bilby</text>
+    <rect x="688" y="476" width="118" height="26" rx="13" fill="#f3f8e9"/><text x="713" y="494" fill="#5a813d" font-weight="700">Oil profile</text>
+    <rect x="842" y="476" width="78" height="26" rx="13" fill="#eef7f9"/><text x="866" y="494" fill="#2d658f" font-weight="700">4 DAP</text>
+    <text x="1016" y="494" class="ink">1</text>
+    <rect x="1115" y="476" width="116" height="26" rx="13" fill="#eaf7eb"/><text x="1140" y="494" fill="#286f2b" font-weight="700">Included</text>
+
+    <rect x="328" y="520" width="996" height="46" rx="14" fill="#f8fcf9"/>
+    <text x="344" y="548" class="ink" font-weight="700">Bannister_16DAP_rep2</text>
+    <rect x="542" y="530" width="112" height="26" rx="13" fill="#eaf7eb"/><text x="562" y="548" fill="#286f2b" font-weight="700">Bannister</text>
+    <rect x="688" y="530" width="118" height="26" rx="13" fill="#f3f8e9"/><text x="713" y="548" fill="#5a813d" font-weight="700">Oil profile</text>
+    <rect x="842" y="530" width="86" height="26" rx="13" fill="#eef7f9"/><text x="861" y="548" fill="#2d658f" font-weight="700">16 DAP</text>
+    <text x="1016" y="548" class="ink">2</text>
+    <rect x="1115" y="530" width="154" height="26" rx="13" fill="#fff6df"/><text x="1138" y="548" fill="#8a6a10" font-weight="700">Review contrast</text>
+
+    <rect x="328" y="574" width="996" height="46" rx="14" fill="#fbfdfb"/>
+    <text x="344" y="602" class="ink" font-weight="700">Bannister_20DAP_rep3</text>
+    <rect x="542" y="584" width="112" height="26" rx="13" fill="#eaf7eb"/><text x="562" y="602" fill="#286f2b" font-weight="700">Bannister</text>
+    <rect x="688" y="584" width="118" height="26" rx="13" fill="#f3f8e9"/><text x="713" y="602" fill="#5a813d" font-weight="700">Oil profile</text>
+    <rect x="842" y="584" width="86" height="26" rx="13" fill="#eef7f9"/><text x="861" y="602" fill="#2d658f" font-weight="700">20 DAP</text>
+    <text x="1016" y="602" class="ink">3</text>
+    <rect x="1115" y="584" width="116" height="26" rx="13" fill="#eaf7eb"/><text x="1140" y="602" fill="#286f2b" font-weight="700">Included</text>
+  </g>
+
+  <rect x="328" y="626" width="472" height="1" fill="#d9e8df"/>
+  <text x="328" y="648" class="tiny muted">Optional treatment editor: genotype, condition, timepoint, batch, replicate, and planned contrasts.</text>
+
+  <rect x="300" y="696" width="508" height="204" rx="26" class="panel"/>
+  <text x="328" y="734" class="h2 ink">Results QC - generic nf-core</text>
+  <text x="328" y="760" class="muted small">Works for new projects and other users.</text>
+  <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14">
+    <circle cx="344" cy="796" r="8" fill="#3D9F3C"/><text x="366" y="801" class="ink">MultiQC report detected</text>
+    <circle cx="344" cy="828" r="8" fill="#3D9F3C"/><text x="366" y="833" class="ink">Pipeline info and software versions</text>
+    <circle cx="344" cy="860" r="8" fill="#9ED17B"/><text x="366" y="865" class="ink">Expression matrices / primary outputs</text>
+    <circle cx="344" cy="892" r="8" fill="#367DB0"/><text x="366" y="897" class="ink">Logs linked to job ID and timestamp</text>
+  </g>
+
+  <rect x="848" y="696" width="508" height="204" rx="26" class="panel"/>
+  <text x="876" y="734" class="h2 ink">Results QC - oat oil template</text>
+  <text x="876" y="760" class="muted small">Specialized checks for your completed RNA-seq record.</text>
+  <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14">
+    <circle cx="892" cy="796" r="8" fill="#3D9F3C"/><text x="914" y="801" class="ink">sample_qc_key_metrics.tsv</text>
+    <circle cx="892" cy="828" r="8" fill="#3D9F3C"/><text x="914" y="833" class="ink">salmon.merged.gene_counts.tsv</text>
+    <circle cx="892" cy="860" r="8" fill="#367DB0"/><text x="914" y="865" class="ink">STAR/Salmon BAM + quant folders</text>
+    <circle cx="892" cy="892" r="8" fill="#9DC7DD"/><text x="914" y="897" class="ink">Qualimap / RSeQC evidence folders</text>
+  </g>
+  <path d="M1120 798 C1160 760, 1212 760, 1262 802 S1325 848, 1292 878 C1258 908, 1196 888, 1158 856 S1084 836, 1120 798Z" fill="#9DC7DD" opacity=".32"/>
+  <path d="M1136 812 C1175 790, 1212 790, 1244 815 S1282 852, 1258 870 C1228 892, 1185 867, 1160 842 S1108 829, 1136 812Z" fill="#367DB0" opacity=".34"/>
+  <path d="M1210 812 C1250 792, 1295 804, 1306 838 S1285 902, 1240 888 C1194 874, 1174 830, 1210 812Z" fill="#3D9F3C" opacity=".35"/>
+  <circle cx="1177" cy="831" r="4" fill="#367DB0"/><circle cx="1190" cy="821" r="3" fill="#367DB0"/><circle cx="1223" cy="850" r="4" fill="#3D9F3C"/><circle cx="1260" cy="842" r="3" fill="#3D9F3C"/>
+</svg>

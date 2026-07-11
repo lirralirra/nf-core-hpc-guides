@@ -1,0 +1,5 @@
+# Build Rust artifacts on the local SSD, not the TyermanLab1 network volume.
+# The network volume creates macOS AppleDouble (._*) files that break Tauri's
+# build script, and network I/O makes compilation slow. Absolute local path.
+[build]
+target-dir = "/Users/lishiwork/Library/Caches/phoenix-omics-target"

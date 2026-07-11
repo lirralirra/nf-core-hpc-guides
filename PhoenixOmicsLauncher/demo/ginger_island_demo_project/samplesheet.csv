@@ -1,0 +1,3 @@
+sample,fastq_1,fastq_2,strandedness
+Bilby_4DAP_rep1,Bilby_4DAP_rep1_R1.fastq.gz,Bilby_4DAP_rep1_R2.fastq.gz,auto
+Bannister_16DAP_rep2,Bannister_16DAP_rep2_R1.fastq.gz,Bannister_16DAP_rep2_R2.fastq.gz,auto
