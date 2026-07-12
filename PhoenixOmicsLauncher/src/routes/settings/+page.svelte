@@ -23,7 +23,7 @@
   </section>
 
   <section class="connection-section">
-    <div class="connection-heading"><div><div class="section-kicker">Phoenix connection</div><div class="connection-title"><h3>Test connection</h3><InfoTip text={`Tests key-based login and creates /hpcfs/users/${app.phoenixUserId}/GingerIsland/projects when the connection succeeds.`} /></div></div></div>
+    <div class="connection-heading"><div><div class="section-kicker">Phoenix connection</div><div class="connection-title"><h3>Test connection</h3><InfoTip text="Checks key-based login only. Project folders are created during Create project." /></div></div></div>
     <SshConfig />
   </section>
 

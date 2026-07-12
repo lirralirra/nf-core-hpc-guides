@@ -15,7 +15,7 @@
   import { app } from '$lib/stores/project.svelte';
   import { getPipeline, pipelineOptions } from '$lib/pipelines';
   import type { PipelineId } from '$lib/types';
-  import { scanFastq, generateProject, pickFolder, ensureHpcWorkspace, startUpload, isTauri, saveProjectManifest } from '$lib/tauri/api';
+  import { scanFastq, generateProject, pickFolder, startUpload, isTauri, saveProjectManifest } from '$lib/tauri/api';
   import { slugify } from '$lib/utils';
   import {
     ScanLine, Sparkles, Loader2, ChevronDown, ChevronUp, FileCheck2,
@@ -40,7 +40,8 @@
   const pipeline = $derived(getPipeline(app.project.pipeline));
   const scienceLocked = $derived(Boolean(app.latestAttempt && ['queued', 'running', 'stopping', 'failed', 'cancelled', 'completed'].includes(app.latestAttempt.lifecycle)));
   const projectSlug = $derived(app.project.hpcProjectName || slugify(app.project.name || 'project_name'));
-  const hpcProjectFolder = $derived(app.hpcWorkspaceDir || '/hpcfs/users/a1659073/GingerIsland/projects');
+  const defaultHpcProjectFolder = $derived(`/hpcfs/users/${app.phoenixUserId}/GingerIsland/projects`);
+  const hpcProjectFolder = $derived(app.hpcWorkspaceDir || defaultHpcProjectFolder);
   const hpcRunFolder = $derived(`${hpcProjectFolder.replace(/\/$/, '')}/${projectSlug}`);
   const localProjectFolder = $derived(
     `${app.activeProject.localWorkspaceParent.replace(/\/$/, '')}/${projectSlug}`
@@ -144,7 +145,8 @@
       if (!outputDir) throw new Error('Choose a local workspace parent before creating this project.');
       const res = await generateProject(app.project, outputDir);
       app.generatedDir = res.projectDir;
-      app.remoteProjectDir = app.computeRemoteDir();
+      app.hpcWorkspaceDir = hpcProjectFolder;
+      app.remoteProjectDir = hpcRunFolder;
       genResult = { dir: res.projectDir, count: res.files.length };
       await saveProjectManifest(app.generatedDir, JSON.parse(JSON.stringify(app.activeProject)));
       prepareStatus = 'uploading';
@@ -152,7 +154,6 @@
       if (isTauri() && !app.connection?.ok) {
         throw new Error('请先在 Prerequisites 中测试 p2 连接，再创建 HPC 项目。');
       }
-      app.hpcWorkspaceDir = await ensureHpcWorkspace(alias, app.phoenixUserId);
       await startUpload(app.generatedDir, alias, app.remoteProjectDir, (progress) => {
         uploadProgress = progress.percent;
       });
@@ -178,6 +179,7 @@
   }
 
   onMount(() => {
+    if (!app.hpcWorkspaceDir) app.hpcWorkspaceDir = defaultHpcProjectFolder;
     const record = app.activeProject;
     const pristine = !record.definition.name && !record.scan && !record.hpcPrepared;
     if (pristine && !page.url.searchParams.has('new')) void goto('/projects');
@@ -236,9 +238,25 @@
             oninput={(e) => (app.project.email = (e.currentTarget as HTMLInputElement).value || null)}
             placeholder="you@adelaide.edu.au" />
         </Field>
+        <div class="col-span-2 workspace-editor-grid">
+          <Field
+            label="Local parent folder"
+            htmlFor="local-parent"
+            hint="Created during Create project. Original FASTQ files stay in the input folder."
+          >
+            <PathPicker id="local-parent" bind:value={app.activeProject.localWorkspaceParent} kind="folder" placeholder="~/GingerIsland/projects" />
+          </Field>
+          <Field
+            label="HPC parent folder"
+            htmlFor="hpc-parent"
+            hint="Created during Create project, together with this project's run folder."
+          >
+            <Input id="hpc-parent" bind:value={app.hpcWorkspaceDir} placeholder={defaultHpcProjectFolder} spellcheck={false} />
+          </Field>
+        </div>
         <div class="col-span-2 workspace-path-grid">
-          <div><span>Local workspace</span><code>{localProjectFolder}</code></div>
-          <div><span>HPC workspace</span><code>{hpcRunFolder}</code></div>
+          <div><span>Local project folder</span><code>{localProjectFolder}</code></div>
+          <div><span>HPC run folder</span><code>{hpcRunFolder}</code></div>
         </div>
         <div class="col-span-2 step-actions">
           <Button onclick={() => (activeTab = 'validate')} disabled={!app.project.name}>
@@ -425,7 +443,7 @@
             <FileCheck2 class="h-4 w-4" /> {genResult.count} files generated
           </div>
           <div class="mt-1 text-xs text-muted-foreground">
-            {prepareStatus === 'ready' ? 'HPC project prepared and verified.' : 'Local project package created; HPC preparation is still in progress.'}
+            {prepareStatus === 'ready' ? 'Local package created. HPC folder created.' : 'Local package created. Uploading to HPC.'}
           </div>
           <div class="mt-3 grid gap-2 text-xs">
             <div>
@@ -434,7 +452,7 @@
             </div>
             <div>
               <div class="mb-1 font-semibold text-muted-foreground">HPC workspace</div>
-              <code class="block break-all rounded-lg bg-[#F8FBFD] px-3 py-2 font-mono text-muted-foreground">{app.remoteProjectDir || `/hpcfs/users/a1659073/GingerIsland/projects/${projectSlug}`}</code>
+              <code class="block break-all rounded-lg bg-[#F8FBFD] px-3 py-2 font-mono text-muted-foreground">{app.remoteProjectDir || hpcRunFolder}</code>
             </div>
           </div>
         </div>
@@ -446,7 +464,7 @@
 </div>
 
 <style>
-  .create-workspace { display: grid; grid-template-columns: 11.5rem minmax(0, 900px); align-items: start; gap: 1.25rem; }
+  .create-workspace { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); align-items: start; gap: 1.25rem; max-width: 1400px; }
 
   .locked-project { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-left: 4px solid #c68a32; background: #fffaf0; padding: .85rem 1rem; }
   .locked-project strong, .locked-project span { display: block; } .locked-project strong { color: #6f4b11; font-size: .82rem; } .locked-project span { margin-top: .18rem; color: #88662d; font-size: .74rem; }
@@ -487,6 +505,7 @@
   .detected-input-path { display: block; overflow-wrap: anywhere; border-left: 3px solid #9dc7dd; background: #f7fbfc; padding: .7rem .8rem; color: #365161; font-size: .74rem; line-height: 1.5; }
 
   .workspace-path-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  .workspace-editor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; border-top: 1px solid #d6e3e7; padding-top: 1rem; }
   .pipeline-confirm-action { display: flex; justify-content: flex-end; border-top: 1px solid #d6e3e7; margin-top: 1rem; padding-top: 1rem; }
   .workspace-path-grid > div { border-left: 3px solid #9dc7dd; background: #f7fbfc; padding: .65rem .75rem; }
   .workspace-path-grid span, .workspace-path-grid code { display: block; }
@@ -496,7 +515,7 @@
   .scan-action { display: flex; justify-content: flex-end; margin-top: 1rem; padding-top: .9rem; border-top: 1px solid #d6e3e7; }
 
   .create-project-action { display: grid; gap: .85rem; padding-top: .35rem; }
-  .create-project-action, :global(.project-created) { max-width: 900px; margin-left: calc(11.5rem + 1.25rem); }
+  .create-project-action, :global(.project-created) { max-width: calc(1400px - 11.5rem - 1.25rem); margin-left: calc(11.5rem + 1.25rem); }
   .create-project-issues { min-height: 0; }
   :global(.create-project-button) { width: 100%; min-height: 3.4rem; font-size: 1rem; font-weight: 800; }
   :global(.project-created) { border-left: 4px solid #3d9f3c; }
@@ -507,7 +526,7 @@
   }
 
   @media (max-width: 640px) {
-    .workspace-path-grid { grid-template-columns: 1fr; }
+    .workspace-path-grid, .workspace-editor-grid { grid-template-columns: 1fr; }
 
   }
 </style>

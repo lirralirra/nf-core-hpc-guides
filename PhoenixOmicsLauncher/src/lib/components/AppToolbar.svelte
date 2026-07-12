@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { app } from '$lib/stores/project.svelte';
-  import { ensureHpcWorkspace, listSshAliases, loadProjectManifest, pickFolder, testConnection } from '$lib/tauri/api';
+  import { listSshAliases, loadProjectManifest, pickFolder, testConnection } from '$lib/tauri/api';
   import { CheckCircle2, FolderOpen, Loader2, Plus, Settings2, Sprout } from 'lucide-svelte';
 
   let opening = $state(false);
@@ -37,7 +37,6 @@
       if (!alias) return;
       app.selectedAlias = alias;
       app.connection = await testConnection(alias, app.phoenixUserId);
-      if (app.connection.ok) app.hpcWorkspaceDir = await ensureHpcWorkspace(alias, app.phoenixUserId);
       app.save();
     } catch {
       app.connection = null;

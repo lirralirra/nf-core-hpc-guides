@@ -112,7 +112,7 @@ class AppState {
   activeProjectId = $state<string>('');
   aliases = $state<SshAlias[]>([]);
   selectedAlias = $state<string | null>(null);
-  phoenixUserId = $state('a1659073');
+  phoenixUserId = $state('a1234567');
   connection = $state<SshConnectionStatus | null>(null);
   hpcWorkspaceDir = $state<string>('');
 
@@ -126,9 +126,11 @@ class AppState {
         this.activeProjectId = saved.activeProjectId && saved.projects.some((p: ProjectRecord) => p.id === saved.activeProjectId)
           ? saved.activeProjectId
           : saved.projects[0].id;
-        if (saved.hpcWorkspaceDir) this.hpcWorkspaceDir = saved.hpcWorkspaceDir;
+        if (saved.hpcWorkspaceDir && saved.hpcWorkspaceDir !== '/hpcfs/users/a1659073/GingerIsland/projects') {
+          this.hpcWorkspaceDir = saved.hpcWorkspaceDir;
+        }
         if (saved.selectedAlias) this.selectedAlias = saved.selectedAlias;
-        if (saved.phoenixUserId) this.phoenixUserId = saved.phoenixUserId;
+        if (saved.phoenixUserId && saved.phoenixUserId !== 'a1659073') this.phoenixUserId = saved.phoenixUserId;
         return;
       }
 
@@ -153,7 +155,9 @@ class AppState {
         }
         this.projects = [record];
         this.activeProjectId = record.id;
-        if (legacy.hpcWorkspaceDir) this.hpcWorkspaceDir = legacy.hpcWorkspaceDir;
+        if (legacy.hpcWorkspaceDir && legacy.hpcWorkspaceDir !== '/hpcfs/users/a1659073/GingerIsland/projects') {
+          this.hpcWorkspaceDir = legacy.hpcWorkspaceDir;
+        }
         this.save();
       }
     } catch { /* ignore a stale local record and start a clean draft */ }
@@ -317,7 +321,7 @@ class AppState {
   computeRemoteDir(): string {
     const slug = this.project.hpcProjectName || slugify(this.project.name);
     if (this.hpcWorkspaceDir) return `${this.hpcWorkspaceDir.replace(/\/$/, '')}/${slug}`;
-    const root = getPipeline(this.project.pipeline).hpcProjectsRoot;
+    const root = getPipeline(this.project.pipeline).hpcProjectsRoot.replace('{user}', this.phoenixUserId);
     let base: string;
     if (root.startsWith('/')) {
       base = root.replace(/\/$/, '');

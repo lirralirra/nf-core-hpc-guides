@@ -8,7 +8,7 @@ export const cutandrunDefinition: PipelineDefinition = {
   shortLabel: 'CUT&RUN',
   description: 'CUT&RUN / CUT&Tag peak calling with spike-in normalisation and IgG controls.',
   defaultVersion: '3.2.2',
-  hpcProjectsRoot: '/hpcfs/users/a1659073/GingerIsland/projects',
+  hpcProjectsRoot: '/hpcfs/users/{user}/GingerIsland/projects',
   icon: 'Activity',
   accent: 'from-emerald-500/20 to-teal-500/10'
 };

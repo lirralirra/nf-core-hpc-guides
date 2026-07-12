@@ -1,9 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Button, Input, Select, Separator } from '$lib/components/ui';
-  import InfoTip from '$lib/components/InfoTip.svelte';
   import { app } from '$lib/stores/project.svelte';
-  import { ensureHpcWorkspace, listSshAliases, testConnection, remoteWorkingDir } from '$lib/tauri/api';
+  import { listSshAliases, testConnection, remoteWorkingDir } from '$lib/tauri/api';
   import { CheckCircle2, XCircle, RefreshCw, Loader2, Server } from 'lucide-svelte';
 
   let loading = $state(false);
@@ -36,9 +35,6 @@
     testing = true; error = null;
     try {
       app.connection = await testConnection(app.selectedAlias, app.phoenixUserId);
-      if (app.connection.ok) {
-        app.hpcWorkspaceDir = await ensureHpcWorkspace(app.selectedAlias, app.phoenixUserId);
-      }
       app.remoteProjectDir = app.project.name ? app.computeRemoteDir() : '';
       app.save();
     } catch (e) { error = String(e); }
@@ -74,7 +70,7 @@
   <div class="connection-controls">
     <div class="user-id-field">
       <div class="flex items-center gap-1.5 text-sm font-medium">Phoenix user ID</div>
-      <Input bind:value={app.phoenixUserId} placeholder="a1659073" spellcheck={false} />
+      <Input bind:value={app.phoenixUserId} placeholder="a1234567" spellcheck={false} />
     </div>
     <div class="flex-1 space-y-1.5">
       <div class="flex items-center gap-1.5 text-sm font-medium">
@@ -111,12 +107,6 @@
           <span class="font-medium text-destructive">Connection failed</span>
         {/if}
       </div>
-      {#if app.hpcWorkspaceDir}
-        <div class="mt-3 space-y-1 text-sm">
-          <div class="flex items-center gap-1 text-xs uppercase tracking-wide text-muted-foreground">HPC project folder <InfoTip text="This parent folder is ready. The run folder is created later from the project name." /></div>
-          <code class="block rounded bg-background px-2 py-1 font-mono text-xs">{app.hpcWorkspaceDir}</code>
-        </div>
-      {/if}
     </div>
   {/if}
 

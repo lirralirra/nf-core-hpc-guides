@@ -48,17 +48,17 @@ export async function listSshAliases(): Promise<SshAlias[]> {
   return invoke<SshAlias[]>('list_ssh_aliases');
 }
 
-export async function testConnection(alias: string, userId = 'a1659073'): Promise<SshConnectionStatus> {
+export async function testConnection(alias: string, userId = 'a1234567'): Promise<SshConnectionStatus> {
   if (!isTauri()) { await delay(600); return mock.mockStatus(alias); }
   return invoke<SshConnectionStatus>('test_ssh_connection', { alias, userId });
 }
 
 export async function remoteWorkingDir(alias: string): Promise<string | null> {
-  if (!isTauri()) { await delay(300); return '/hpcfs/users/a1659073/projects'; }
+  if (!isTauri()) { await delay(300); return '/hpcfs/users/a1234567/projects'; }
   return invoke<string | null>('remote_working_dir', { alias });
 }
 
-export async function ensureHpcWorkspace(alias: string, userId = 'a1659073'): Promise<string> {
+export async function ensureHpcWorkspace(alias: string, userId: string): Promise<string> {
   if (!isTauri()) { await delay(300); return `/hpcfs/users/${userId}/GingerIsland/projects`; }
   return invoke<string>('ensure_hpc_workspace', { alias, userId });
 }

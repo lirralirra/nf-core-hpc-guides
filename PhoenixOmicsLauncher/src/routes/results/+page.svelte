@@ -140,7 +140,7 @@
 
 <style>
   .report-empty { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 2rem; min-height: 360px; border: 1px solid #c9dae2; background: #fbfdfc; padding: 3rem 3.25rem; }
-  .results-shell { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); align-items: start; gap: 1.25rem; } .results-body { min-width: 0; max-width: 920px; }
+  .results-shell { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); align-items: start; gap: 1.25rem; max-width: 1400px; } .results-body { min-width: 0; max-width: 1180px; }
   .report-mark { display: grid; height: 98px; width: 98px; place-items: center; border-radius: 6px; background: linear-gradient(135deg, #eef8ef, #e9f4f8); color: #3d9f3c; }
   .report-kicker { color: #367db0; font-size: .7rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
   h2 { margin-top: .45rem; color: #153449; font-size: 1.65rem; line-height: 1.2; }

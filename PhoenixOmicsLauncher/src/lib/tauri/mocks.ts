@@ -28,15 +28,15 @@ export const mockScan: FastqScanResult = {
 };
 
 export const mockAliases: SshAlias[] = [
-  { alias: 'p1home', hostname: 'p2-log-1.hpc.adelaide.edu.au', user: 'a1659073', port: 22 },
-  { alias: 'p2', hostname: 'p2-log-2.hpc.adelaide.edu.au', user: 'a1659073', port: 22 },
-  { alias: 'p2pr', hostname: 'p2-log-2.hpc.adelaide.edu.au', user: 'a1659073', port: 22 },
-  { alias: 'p2sh', hostname: 'p2-sub.hpc.adelaide.edu.au', user: 'a1659073', port: 22 }
+  { alias: 'p1home', hostname: 'p2-log-1.hpc.adelaide.edu.au', user: 'a1234567', port: 22 },
+  { alias: 'p2', hostname: 'p2-log-2.hpc.adelaide.edu.au', user: 'a1234567', port: 22 },
+  { alias: 'p2pr', hostname: 'p2-log-2.hpc.adelaide.edu.au', user: 'a1234567', port: 22 },
+  { alias: 'p2sh', hostname: 'p2-sub.hpc.adelaide.edu.au', user: 'a1234567', port: 22 }
 ];
 
 export function mockStatus(alias: string): SshConnectionStatus {
   return {
-    ok: true, alias, remoteWorkingDir: '/hpcfs/users/a1659073/projects',
+    ok: true, alias, remoteWorkingDir: '/hpcfs/users/a1234567/projects',
     message: 'Connection OK (mock)', latencyMs: 142
   };
 }
@@ -149,7 +149,7 @@ export function mockLog(source: 'nextflow' | 'slurm_out' | 'slurm_err'): LogTail
 }
 
 export const mockResults: ResultsInfo = {
-  remoteOutputDir: '/hpcfs/users/a1659073/projects/demo/results',
+  remoteOutputDir: '/hpcfs/users/a1234567/projects/demo/results',
   multiqcReportPath: 'results/multiqc/star_salmon/multiqc_report.html',
   hasResults: true
 };

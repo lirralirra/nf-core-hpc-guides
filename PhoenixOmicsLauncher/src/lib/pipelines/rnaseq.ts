@@ -8,7 +8,7 @@ export const rnaseqDefinition: PipelineDefinition = {
   shortLabel: 'RNA-seq',
   description: 'Gene/transcript quantification with STAR + Salmon (or Salmon-only) and full QC.',
   defaultVersion: '3.26.0',
-  hpcProjectsRoot: '/hpcfs/users/a1659073/GingerIsland/projects',
+  hpcProjectsRoot: '/hpcfs/users/{user}/GingerIsland/projects',
   icon: 'Dna',
   accent: 'from-indigo-500/20 to-violet-500/10'
 };
