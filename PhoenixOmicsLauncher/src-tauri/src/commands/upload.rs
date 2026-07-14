@@ -14,13 +14,37 @@ pub fn start_upload(
     local_dir: String,
     alias: String,
     remote_dir: String,
+    allow_existing: bool,
 ) -> AppResult<()> {
+    if !allow_existing {
+        let quoted = shell_quote(&remote_dir);
+        let state = ssh::run_ssh(
+            &alias,
+            &format!(
+                "if test -d {quoted} && test -n \"$(find {quoted} -mindepth 1 -maxdepth 1 -print -quit)\"; then echo occupied; else echo ready; fi"
+            ),
+        )?;
+        if state.trim() == "occupied" {
+            return Err(AppError::Command(format!(
+                "HPC destination already contains files: {remote_dir}. Choose another run folder name."
+            )));
+        }
+    }
     // Ensure the remote directory exists first.
     ssh::run_ssh(&alias, &format!("mkdir -p -- {}", shell_quote(&remote_dir)))?;
 
     let src = ensure_trailing_slash(&local_dir);
     let dst = format!("{alias}:{}", ensure_trailing_slash(&remote_dir));
-    rsync_with_progress(&app, "upload://progress", &src, &dst)
+    rsync_with_progress(&app, "upload://progress", &src, &dst, vec![
+        "-avhL".into(), "--partial".into(), "--progress".into(),
+        "--exclude".into(), ".git/".into(),
+        "--exclude".into(), ".DS_Store".into(),
+        "--exclude".into(), "._*".into(),
+        "--exclude".into(), ".nextflow*".into(),
+        "--exclude".into(), "work/".into(),
+        "--exclude".into(), "results/".into(),
+        "--exclude".into(), "tmp/".into(),
+    ])
 }
 
 /// Pull `results/` back from the cluster, emitting `download://progress`.
@@ -30,39 +54,98 @@ pub fn download_results(
     alias: String,
     remote_project_dir: String,
     local_dir: String,
+    categories: Vec<String>,
 ) -> AppResult<()> {
+    if !remote_project_dir.starts_with("/hpcfs/users/") || remote_project_dir.contains("/../") {
+        return Err(AppError::Command("invalid remote project directory".into()));
+    }
     let src = format!(
         "{alias}:{}/results/",
         remote_project_dir.trim_end_matches('/')
     );
     let dst = ensure_trailing_slash(&local_dir);
-    rsync_with_progress(&app, "download://progress", &src, &dst)
+    rsync_with_progress(&app, "download://progress", &src, &dst, download_rsync_args(&categories)?)
 }
 
-fn rsync_with_progress(app: &AppHandle, event: &str, src: &str, dst: &str) -> AppResult<()> {
+fn download_rsync_args(categories: &[String]) -> AppResult<Vec<String>> {
+    let selected = crate::result_downloads::selected_categories(categories)
+        .ok_or_else(|| AppError::Command("choose at least one valid results group".into()))?;
+    let mut args = vec![
+        "-avhL".into(), "--partial".into(), "--progress".into(), "--prune-empty-dirs".into(),
+        "--include".into(), "*/".into(),
+    ];
+    for category in selected {
+        for pattern in category.rsync_patterns {
+            args.push("--include".into());
+            args.push((*pattern).into());
+        }
+    }
+    args.push("--exclude".into());
+    args.push("*".into());
+    Ok(args)
+}
+
+/// Sync the reproducibility bundle and lightweight scientific outputs only.
+#[tauri::command]
+pub fn sync_lightweight_results(alias: String, remote_project_dir: String, local_project_dir: String) -> AppResult<String> {
+    if !remote_project_dir.starts_with("/hpcfs/users/") || remote_project_dir.contains("/../") {
+        return Err(AppError::Command("invalid remote project directory".into()));
+    }
+    let destination = std::path::Path::new(&local_project_dir).join("synced-results");
+    std::fs::create_dir_all(&destination)?;
+    let source = format!("{alias}:{}/", remote_project_dir.trim_end_matches('/'));
+    let status = Command::new("rsync").args([
+        "-avh", "--partial", "--prune-empty-dirs",
+        "--include", "*/",
+        "--include", "ginger-island.json",
+        "--include", "configs/***",
+        "--include", "scripts/***",
+        "--include", "*.config",
+        "--include", "*.yaml",
+        "--include", "*.yml",
+        "--include", "*.csv",
+        "--include", "*.tsv",
+        "--include", "*.txt",
+        "--include", "*.json",
+        "--include", "*.html",
+        "--include", "*.bed",
+        "--exclude", "*.bam",
+        "--exclude", "*.cram",
+        "--exclude", "*.fastq*",
+        "--exclude", "*.fq*",
+        "--exclude", "*.bw",
+        "--exclude", "*.bigWig",
+        "--exclude", "*.sif",
+        "--exclude", "work/***",
+        "--exclude", "apptainer_cache/***",
+        "--exclude", "*",
+        &source,
+        &ensure_trailing_slash(&destination.to_string_lossy()),
+    ]).status().map_err(|error| AppError::Command(format!("failed to start lightweight result sync: {error}")))?;
+    if !status.success() { return Err(AppError::Command(format!("lightweight result sync exited with {status}"))); }
+    Ok(destination.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+pub fn sync_run_file_to_local(alias: String, remote_project_dir: String, local_project_dir: String, relative_path: String) -> AppResult<()> {
+    let allowed = ["configs/params.yaml", "nextflow.config", "run.sh", "submit.sbatch", "scripts/pilot_run.sh", "configs/attempt_overrides.config", "scripts/make_report.R"];
+    if !remote_project_dir.starts_with("/hpcfs/users/") || remote_project_dir.contains("/../") || !allowed.contains(&relative_path.as_str()) {
+        return Err(AppError::Command("invalid run file sync path".into()));
+    }
+    let destination = std::path::Path::new(&local_project_dir).join(&relative_path);
+    if let Some(parent) = destination.parent() { std::fs::create_dir_all(parent)?; }
+    let source = format!("{alias}:{}/{}", remote_project_dir.trim_end_matches('/'), relative_path);
+    let status = Command::new("rsync").args(["-avh", "--partial", &source, &destination.to_string_lossy()]).status()
+        .map_err(|error| AppError::Command(format!("failed to sync run file: {error}")))?;
+    if !status.success() { return Err(AppError::Command(format!("run file sync exited with {status}"))); }
+    Ok(())
+}
+
+fn rsync_with_progress(app: &AppHandle, event: &str, src: &str, dst: &str, mut args: Vec<String>) -> AppResult<()> {
+    args.push(src.into());
+    args.push(dst.into());
     let mut child = Command::new("rsync")
-        .args([
-            "-avhL",
-            "--partial",
-            "--info=progress2",
-            "--no-inc-recursive",
-            "--exclude",
-            ".git/",
-            "--exclude",
-            ".DS_Store",
-            "--exclude",
-            "._*",
-            "--exclude",
-            ".nextflow*",
-            "--exclude",
-            "work/",
-            "--exclude",
-            "results/",
-            "--exclude",
-            "tmp/",
-            src,
-            dst,
-        ])
+        .args(&args)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -177,4 +260,18 @@ fn ensure_trailing_slash(p: &str) -> String {
 
 fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn selected_result_download_uses_only_whitelisted_include_patterns() {
+        let args = download_rsync_args(&["reports".into(), "tables".into()]).unwrap();
+        assert!(args.windows(2).any(|pair| pair == ["--include", "multiqc/***"]));
+        assert!(args.windows(2).any(|pair| pair == ["--include", "**/*.tsv"]));
+        assert!(args.windows(2).any(|pair| pair == ["--exclude", "*"]));
+        assert!(download_rsync_args(&["work/***".into()]).is_err());
+    }
 }

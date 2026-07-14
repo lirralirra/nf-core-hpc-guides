@@ -2,7 +2,7 @@
 name = "phoenix-omics-launcher"
 version = "1.0.0"
 description = "Launch and monitor nf-core pipelines on an HPC cluster."
-authors = ["Tucker Lab"]
+authors = ["Tyerman Lab"]
 edition = "2021"
 rust-version = "1.77"
 

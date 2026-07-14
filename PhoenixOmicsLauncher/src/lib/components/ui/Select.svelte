@@ -10,18 +10,20 @@
     placeholder?: string;
     class?: string;
     id?: string;
+    name?: string;
     disabled?: boolean;
     onchange?: (value: string) => void;
   }
-  let { value = $bindable(''), options, placeholder, class: className = '', id, disabled = false, onchange }: Props = $props();
+  let { value = $bindable(''), options, placeholder, class: className = '', id, name, disabled = false, onchange }: Props = $props();
 </script>
 <div class={cn('relative', className)}>
   <select
     {id}
+    name={name ?? id}
     {disabled}
     bind:value
     onchange={(e) => onchange?.((e.currentTarget as HTMLSelectElement).value)}
-    class="flex h-9 w-full appearance-none items-center rounded-md border border-input bg-background pl-3 pr-9 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+    class="flex h-11 w-full appearance-none items-center rounded-md border border-input bg-white pl-3 pr-9 text-[15px] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
   >
     {#if placeholder}<option value="" disabled selected={!value}>{placeholder}</option>{/if}
     {#each options as opt}

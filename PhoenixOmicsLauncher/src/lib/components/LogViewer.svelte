@@ -27,7 +27,7 @@
 <div
   bind:this={el}
   onscroll={onScroll}
-  class={cn('h-full overflow-auto rounded-lg border border-border bg-[#0b0e14] p-3 font-mono text-xs leading-relaxed', className)}
+  class={cn('h-full overflow-auto rounded-[5px] border border-border bg-[#0b0e14] p-3 font-mono text-[13px] leading-relaxed', className)}
 >
   {#if lines.length === 0}
     <div class="text-muted-foreground/60">No log output yet…</div>

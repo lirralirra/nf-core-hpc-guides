@@ -4,7 +4,8 @@
 
 import type {
   FastqScanResult, SshAlias, SshConnectionStatus, ProjectGenerationResult,
-  JobStatus, SubmitResult, LogTail, ResultsInfo, Project, RunStageId, StageScript
+  JobStatus, SubmitResult, LogTail, ResultsInfo, Project, RunStageId, StageScript,
+  EnvironmentState, PipelineEnvironment, PipelineId, ProjectCheckResult, RunFileId
 } from '$lib/types';
 
 export const mockScan: FastqScanResult = {
@@ -17,8 +18,13 @@ export const mockScan: FastqScanResult = {
   detectedLogs: ['/data/fastq/logs/README.md'],
   detectedConvention: 'sample_R1.fastq.gz',
   warnings: [],
-  missingMates: ['orphan_R1.fastq.gz'],
+  missingMates: [],
   duplicates: [],
+  inputFileValidation: {
+    reference: { state: 'valid', message: '2 FASTA contig headers checked.', records: 2 },
+    annotation: { state: 'valid', message: '2 annotation contig names checked.', records: 2 },
+    compatible: { state: 'valid', message: '2 shared contig names found.', records: 2 }
+  },
   samples: [
     { sample: 'ctrl_rep1', fastq1: 'ctrl_rep1_R1.fastq.gz', fastq2: 'ctrl_rep1_R2.fastq.gz', paired: true, strandedness: 'auto' },
     { sample: 'ctrl_rep2', fastq1: 'ctrl_rep2_R1.fastq.gz', fastq2: 'ctrl_rep2_R2.fastq.gz', paired: true, strandedness: 'auto' },
@@ -34,17 +40,67 @@ export const mockAliases: SshAlias[] = [
   { alias: 'p2sh', hostname: 'p2-sub.hpc.adelaide.edu.au', user: 'a1234567', port: 22 }
 ];
 
+export function mockSharedEnvironment(userId: string): import('$lib/types').SharedEnvironmentStatus {
+  return {
+    key: userId,
+    userId,
+    state: 'ready',
+    message: 'HPC environment ready',
+    components: [
+      { id: 'nextflow', label: 'Nextflow', state: 'ready', message: '25.04.3; 25.10.2' },
+      { id: 'apptainer', label: 'Apptainer', state: 'ready', message: '1.2.5' },
+      { id: 'nfcore', label: 'nf-core tools', state: 'ready', message: '4.0.2' }
+    ],
+    checkedAt: new Date().toISOString()
+  };
+}
+
+export function mockEnvironment(userId: string, pipeline: PipelineId, version: string, state: EnvironmentState): PipelineEnvironment {
+  const preparing = state === 'preparing';
+  const ready = state === 'ready';
+  return {
+    key: `${userId}:${pipeline}:${version}`,
+    userId,
+    pipeline,
+    version,
+    state,
+    environmentDir: `/hpcfs/users/${userId}/GingerIsland/environment/bundles/${pipeline}/${version}`,
+    message: state === 'ready' ? 'Pipeline ready' : state === 'preparing' ? 'Preparing offline pipeline on Phoenix' : 'Pipeline not prepared',
+    jobId: preparing ? '4812550' : null,
+    verificationState: state === 'ready' ? 'verified' : state === 'preparing' ? 'queued' : 'not_run',
+    verificationMessage: state === 'ready' ? 'Pipeline verified offline' : state === 'preparing' ? 'Verification will start after preparation' : 'Pipeline not prepared',
+    verificationJobId: null,
+    verifiedAt: state === 'ready' ? new Date().toISOString() : null,
+    components: [
+      { id: 'runtime', label: 'Runtime modules', state: ready ? 'ready' : preparing ? 'checking' : 'unknown', message: ready ? `Python, ${pipeline === 'cutandrun' ? 'Nextflow/25.04.3' : 'Nextflow/25.10.2'} and Apptainer available` : preparing ? 'Checking Python, Nextflow and Apptainer' : 'Not checked' },
+      { id: 'pipeline', label: 'Pinned pipeline', state: ready ? 'ready' : preparing ? 'downloading' : 'unknown', message: ready ? `nf-core/${pipeline} ${version} offline workflow and configs ready` : preparing ? `Downloading nf-core/${pipeline} ${version} workflow and configs` : 'Offline workflow bundle not prepared' },
+      { id: 'containers', label: 'Container images', state: ready ? 'ready' : preparing ? 'downloading' : 'unknown', message: ready ? 'Required Apptainer images cached for offline runs' : preparing ? 'Downloading required Apptainer images' : 'Offline image cache not prepared' }
+    ],
+    checkedAt: new Date().toISOString()
+  };
+}
+
+export const mockProjectCheck: ProjectCheckResult = {
+  state: 'needs_fix',
+  message: 'Known run folders can be prepared',
+  checks: [
+    { name: 'configs/params.yaml', state: 'passed', message: 'Found' },
+    { name: 'work', state: 'warning', message: 'Will be created before running' }
+  ],
+  fixes: [{ id: 'runtime_dirs', label: 'Create missing run folders' }]
+};
+
 export function mockStatus(alias: string): SshConnectionStatus {
   return {
-    ok: true, alias, remoteWorkingDir: '/hpcfs/users/a1234567/projects',
+    ok: true, alias, userId: 'a1234567', hpcWorkspaceDir: '/hpcfs/users/a1234567/GingerIsland/projects',
     message: 'Connection OK (mock)', latencyMs: 142
   };
 }
 
 export function mockGenerate(project: Project): ProjectGenerationResult {
-  const runName = project.hpcProjectName || project.name || 'project_name';
+  const projectName = (project.name || 'project_name').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   return {
-    projectDir: `~/GingerIsland/projects/${runName}`,
+    projectDir: `~/GingerIsland/projects/${projectName}`,
     files: [
       { name: 'samplesheet.csv', relativePath: 'input/samplesheet.csv', bytes: 412 },
       { name: 'params.yaml', relativePath: 'configs/params.yaml', bytes: 690 },
@@ -65,26 +121,22 @@ export function mockSubmit(pipeline: 'rnaseq' | 'cutandrun', stage: RunStageId =
 }
 
 export function stageScriptPath(stage: RunStageId): string {
-  return ({ smoke: 'scripts/smoke_run.sh', one_sample: 'scripts/one_sample_run.sh', full: 'submit.sbatch', report: 'scripts/make_report.R' })[stage];
+  return ({ check: 'configs/params.yaml', pilot: 'scripts/pilot_run.sh', full: 'submit.sbatch', report: 'scripts/make_report.R' })[stage];
 }
 
 export function mockStageScript(stage: RunStageId): StageScript {
   const content: Record<RunStageId, string> = {
-    smoke: `#!/usr/bin/env bash
-# Smoke test: verifies Phoenix, Nextflow and Apptainer for this pipeline version.
-#SBATCH --job-name=rnaseq_smoke
-#SBATCH --cpus-per-task=1
-#SBATCH --mem=8GB
-#SBATCH --time=08:00:00
-
+    check: `#!/usr/bin/env bash
+# Read-only project check preview. This does not run a test workflow.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-module load Nextflow/25.10.2
-module load Apptainer/1.2.5-GCCcore-12.3.0
-nextflow run nf-core/rnaseq -r 3.22.2 -profile test,apptainer
+test -f configs/params.yaml
+test -f nextflow.config
+test -f input/samplesheet.csv
+test -d work || printf '%s\n' 'work directory is missing; Apply fixes & recheck can create it'
 `,
-    one_sample: `#!/usr/bin/env bash
-#SBATCH --job-name=rnaseq_one_sample
+    pilot: `#!/usr/bin/env bash
+#SBATCH --job-name=rnaseq_pilot
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=8GB
 #SBATCH --time=24:00:00
@@ -97,12 +149,16 @@ cd "$(dirname "$0")/.."
 SAMPLE_MODE="\${SAMPLE_MODE:-largest}"
 SAMPLE_ID="\${SAMPLE_ID:-}"
 
-nextflow run nf-core/rnaseq \\
-  -r 3.22.2 \\
+ENV_ROOT="/hpcfs/users/$USER/GingerIsland/environment"
+ENV_DIR="$ENV_ROOT/bundles/rnaseq/3.26.0"
+PIPELINE_WORKFLOW=$(cat "$ENV_DIR/workflow.path")
+export NXF_OFFLINE=true
+nextflow run "$PIPELINE_WORKFLOW" \\
+  -offline \\
   -params-file configs/params.yaml \\
-  --input input/one_sample.samplesheet.csv \\
-  --outdir results/one_sample_validation \\
-  -work-dir work/one_sample_validation \\
+  --input input/pilot.samplesheet.csv \\
+  --outdir results/pilot \\
+  -work-dir work/pilot \\
   -resume
 `,
     full: `#!/usr/bin/env bash
@@ -135,6 +191,25 @@ writeLines(c("# Project summary", "", paste0("Results: ", results), paste0("Mult
   };
 }
 
+export function runFilePath(file: RunFileId): string {
+  return ({
+    params: 'configs/params.yaml', config: 'nextflow.config', run: 'run.sh', submit: 'submit.sbatch',
+    pilot: 'scripts/pilot_run.sh', overrides: 'configs/attempt_overrides.config', report: 'scripts/make_report.R'
+  })[file];
+}
+
+export function mockRunFile(file: RunFileId): StageScript {
+  const path = runFilePath(file);
+  const content = file === 'params'
+    ? 'input: input/samplesheet.csv\noutdir: results\naligner: star_salmon\n'
+    : file === 'config'
+      ? "executor { name = 'slurm' }\nprocess { maxRetries = 10 }\n"
+      : file === 'overrides'
+        ? '// Attempt-specific runtime overrides appear here.\n'
+        : `#!/usr/bin/env bash\n# ${path}\n`;
+  return { path, content };
+}
+
 export function mockLog(source: 'nextflow' | 'slurm_out' | 'slurm_err'): LogTail {
   const lines = source === 'slurm_err'
     ? ['(no errors reported)']
@@ -151,5 +226,12 @@ export function mockLog(source: 'nextflow' | 'slurm_out' | 'slurm_err'): LogTail
 export const mockResults: ResultsInfo = {
   remoteOutputDir: '/hpcfs/users/a1234567/projects/demo/results',
   multiqcReportPath: 'results/multiqc/star_salmon/multiqc_report.html',
-  hasResults: true
+  hasResults: true,
+  downloadOptions: [
+    { id: 'reports', label: 'Reports and run metadata', description: 'MultiQC, pipeline information, and HTML reports.', defaultSelected: true, available: true, fileCount: 12, bytes: 4_600_000 },
+    { id: 'tables', label: 'Result tables', description: 'Counts, quantification tables, and text summaries.', defaultSelected: true, available: true, fileCount: 38, bytes: 18_200_000 },
+    { id: 'peaks', label: 'Peak calls', description: 'BED, narrowPeak, and broadPeak result files.', defaultSelected: true, available: false, fileCount: 0, bytes: 0 },
+    { id: 'tracks', label: 'Coverage tracks', description: 'BigWig, bedGraph, and related visualisation tracks.', defaultSelected: false, available: false, fileCount: 0, bytes: 0 },
+    { id: 'alignments', label: 'Alignment files', description: 'BAM, CRAM, and their index files. These can be large.', defaultSelected: false, available: false, fileCount: 0, bytes: 0 }
+  ]
 };

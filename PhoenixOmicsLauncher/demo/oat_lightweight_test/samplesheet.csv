@@ -1,0 +1,5 @@
+sample,fastq_1,fastq_2,strandedness
+OatToy_Bilby_4DAP_rep1,fastq/OatToy_Bilby_4DAP_rep1_R1.fastq.gz,fastq/OatToy_Bilby_4DAP_rep1_R2.fastq.gz,auto
+OatToy_Bilby_4DAP_rep2,fastq/OatToy_Bilby_4DAP_rep2_R1.fastq.gz,fastq/OatToy_Bilby_4DAP_rep2_R2.fastq.gz,auto
+OatToy_Bannister_16DAP_rep1,fastq/OatToy_Bannister_16DAP_rep1_R1.fastq.gz,fastq/OatToy_Bannister_16DAP_rep1_R2.fastq.gz,auto
+OatToy_Bannister_16DAP_rep2,fastq/OatToy_Bannister_16DAP_rep2_R1.fastq.gz,fastq/OatToy_Bannister_16DAP_rep2_R2.fastq.gz,auto

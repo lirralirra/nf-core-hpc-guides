@@ -5,9 +5,14 @@
 import type {
   FastqScanResult, SshAlias, SshConnectionStatus, ProjectGenerationResult,
   JobStatus, SubmitResult, CancelResult, ResumeReadiness, LogTail, ResultsInfo, Project, LogSource, PipelineId,
-  UploadProgress, RunStageId, RuntimeResources, ProjectRecord, StageScript
+  UploadProgress, RunStageId, RuntimeResources, ProjectRecord, StageScript, ReferenceAnnotationValidation,
+  PipelineEnvironment, SharedEnvironmentStatus, ProjectCheckResult, NotificationMode
+  ,RunFileId
 } from '$lib/types';
 import * as mock from './mocks';
+
+const previewEnvironmentStates = new Map<string, import('$lib/types').EnvironmentState>();
+const previewEnvironmentKey = (userId: string, pipeline: PipelineId, version: string) => `${userId}:${pipeline}:${version}`;
 
 /** True when running inside the Tauri desktop shell (vs. a plain browser tab). */
 export function isTauri(): boolean {
@@ -42,25 +47,74 @@ export async function scanFastq(folder: string): Promise<FastqScanResult> {
   return invoke<FastqScanResult>('scan_fastq', { folder });
 }
 
+export async function validateReferenceAnnotation(reference: string, annotation: string): Promise<ReferenceAnnotationValidation> {
+  if (!isTauri()) {
+    await delay(250);
+    return mock.mockScan.inputFileValidation;
+  }
+  return invoke<ReferenceAnnotationValidation>('validate_reference_annotation', { reference, annotation });
+}
+
 // ---- SSH manager ----
 export async function listSshAliases(): Promise<SshAlias[]> {
   if (!isTauri()) { await delay(200); return mock.mockAliases; }
   return invoke<SshAlias[]>('list_ssh_aliases');
 }
 
-export async function testConnection(alias: string, userId = 'a1234567'): Promise<SshConnectionStatus> {
+export async function testConnection(alias: string): Promise<SshConnectionStatus> {
   if (!isTauri()) { await delay(600); return mock.mockStatus(alias); }
-  return invoke<SshConnectionStatus>('test_ssh_connection', { alias, userId });
+  return invoke<SshConnectionStatus>('test_ssh_connection', { alias });
 }
 
-export async function remoteWorkingDir(alias: string): Promise<string | null> {
-  if (!isTauri()) { await delay(300); return '/hpcfs/users/a1234567/projects'; }
-  return invoke<string | null>('remote_working_dir', { alias });
+export async function inspectEnvironment(alias: string, userId: string, pipeline: PipelineId, version: string): Promise<PipelineEnvironment> {
+  if (!isTauri()) {
+    await delay(200);
+    return mock.mockEnvironment(userId, pipeline, version, previewEnvironmentStates.get(previewEnvironmentKey(userId, pipeline, version)) ?? 'unknown');
+  }
+  return invoke<PipelineEnvironment>('inspect_environment', { alias, userId, pipeline, version });
 }
 
-export async function ensureHpcWorkspace(alias: string, userId: string): Promise<string> {
-  if (!isTauri()) { await delay(300); return `/hpcfs/users/${userId}/GingerIsland/projects`; }
-  return invoke<string>('ensure_hpc_workspace', { alias, userId });
+export async function checkSharedEnvironment(alias: string, userId: string): Promise<SharedEnvironmentStatus> {
+  if (!isTauri()) {
+    await delay(600);
+    return mock.mockSharedEnvironment(userId);
+  }
+  return invoke<SharedEnvironmentStatus>('check_shared_environment', { alias, userId });
+}
+
+export async function prepareEnvironment(alias: string, userId: string, pipeline: PipelineId, version: string): Promise<PipelineEnvironment> {
+  if (!isTauri()) {
+    await delay(800);
+    previewEnvironmentStates.set(previewEnvironmentKey(userId, pipeline, version), 'preparing');
+    return mock.mockEnvironment(userId, pipeline, version, 'preparing');
+  }
+  return invoke<PipelineEnvironment>('prepare_environment', { alias, userId, pipeline, version });
+}
+
+export async function tailPreparationLog(alias: string, userId: string, pipeline: PipelineId, version: string, lines = 300): Promise<LogTail> {
+  if (!isTauri()) {
+    await delay(200);
+    return {
+      source: 'preparation',
+      path: `/hpcfs/users/${userId}/GingerIsland/environment/bundles/${pipeline}/${version}/logs/prepare.log`,
+      truncated: false,
+      lines: ['Checking Nextflow and Apptainer', `Preparing ${pipeline} ${version}`, 'Waiting for offline bundle download']
+    };
+  }
+  return invoke<LogTail>('tail_preparation_log', { alias, userId, pipeline, version, lines });
+}
+
+export async function tailVerificationLog(alias: string, userId: string, pipeline: PipelineId, version: string, lines = 300): Promise<LogTail> {
+  if (!isTauri()) {
+    await delay(200);
+    return {
+      source: 'verification',
+      path: `/hpcfs/users/${userId}/GingerIsland/environment/bundles/${pipeline}/${version}/logs/verify_coordinator.log`,
+      truncated: false,
+      lines: ['Submitting the offline verification job', 'Testing the fixed pipeline bundle and cached container images']
+    };
+  }
+  return invoke<LogTail>('tail_verification_log', { alias, userId, pipeline, version, lines });
 }
 
 // ---- Project generator ----
@@ -80,7 +134,14 @@ export async function saveProjectManifest(projectDir: string, project: ProjectRe
 export async function loadProjectManifest(projectDir: string): Promise<ProjectRecord> {
   if (!isTauri()) throw new Error('Open Project is available in the desktop app.');
   const manifest = await invoke<{ version: number; project: ProjectRecord }>('load_project_manifest', { projectDir });
-  if (manifest.version !== 1 || !manifest.project?.id) throw new Error('Unsupported Ginger Island project manifest.');
+  const project = manifest.project;
+  const valid = manifest.version === 1
+    && typeof project?.id === 'string'
+    && typeof project?.definition?.name === 'string'
+    && ['rnaseq', 'cutandrun'].includes(project?.definition?.pipeline)
+    && typeof project?.generatedDir === 'string'
+    && Array.isArray(project?.attempts);
+  if (!valid) throw new Error('This folder does not contain a supported Ginger Island project manifest.');
   return manifest.project;
 }
 
@@ -89,7 +150,8 @@ export async function startUpload(
   localDir: string,
   alias: string,
   remoteDir: string,
-  onProgress: (p: UploadProgress) => void
+  onProgress: (p: UploadProgress) => void,
+  allowExisting = false
 ): Promise<void> {
   if (!isTauri()) {
     for (let pct = 0; pct <= 100; pct += 5) {
@@ -105,7 +167,7 @@ export async function startUpload(
   const { listen } = await import('@tauri-apps/api/event');
   const un = await listen<UploadProgress>('upload://progress', (e) => onProgress(e.payload));
   try {
-    await invoke<void>('start_upload', { localDir, alias, remoteDir });
+    await invoke<void>('start_upload', { localDir, alias, remoteDir, allowExisting });
   } finally {
     un();
   }
@@ -118,10 +180,13 @@ export async function submitJob(
   pipeline: PipelineId,
   stage: RunStageId = 'full',
   resume = false,
-  resources?: RuntimeResources
+  resources?: RuntimeResources,
+  pilotSample?: string | null,
+  notificationMode: NotificationMode = 'none',
+  notificationEmail?: string | null
 ): Promise<SubmitResult> {
   if (!isTauri()) { await delay(500); return mock.mockSubmit(pipeline, stage); }
-  return invoke<SubmitResult>('submit_job', { alias, remoteProjectDir, pipeline, stage, resume, resources });
+  return invoke<SubmitResult>('submit_job', { alias, remoteProjectDir, pipeline, stage, resume, resources, pilotSample, notificationMode, notificationEmail });
 }
 
 export async function cancelJob(alias: string, jobId: string): Promise<CancelResult> {
@@ -140,6 +205,16 @@ export async function resumeReadiness(alias: string, remoteProjectDir: string): 
   return invoke<ResumeReadiness>('resume_readiness', { alias, remoteProjectDir });
 }
 
+export async function checkProject(alias: string, remoteProjectDir: string): Promise<ProjectCheckResult> {
+  if (!isTauri()) { await delay(350); return mock.mockProjectCheck; }
+  return invoke<ProjectCheckResult>('check_project', { alias, remoteProjectDir });
+}
+
+export async function applyProjectFixes(alias: string, remoteProjectDir: string, fixIds: string[]): Promise<ProjectCheckResult> {
+  if (!isTauri()) { await delay(450); return { ...mock.mockProjectCheck, state: 'passed', message: 'Project check passed', fixes: [] }; }
+  return invoke<ProjectCheckResult>('apply_project_fixes', { alias, remoteProjectDir, fixIds });
+}
+
 export async function readStageScript(alias: string, remoteProjectDir: string, stage: RunStageId): Promise<StageScript> {
   if (!isTauri()) { await delay(150); return mock.mockStageScript(stage); }
   return invoke<StageScript>('read_stage_script', { alias, remoteProjectDir, stage });
@@ -148,6 +223,16 @@ export async function readStageScript(alias: string, remoteProjectDir: string, s
 export async function writeStageScript(alias: string, remoteProjectDir: string, stage: RunStageId, content: string): Promise<StageScript> {
   if (!isTauri()) { await delay(150); return { path: mock.stageScriptPath(stage), content }; }
   return invoke<StageScript>('write_stage_script', { alias, remoteProjectDir, stage, content });
+}
+
+export async function readRunFile(alias: string, remoteProjectDir: string, file: RunFileId): Promise<StageScript> {
+  if (!isTauri()) { await delay(150); return mock.mockRunFile(file); }
+  return invoke<StageScript>('read_stage_script', { alias, remoteProjectDir, stage: file });
+}
+
+export async function writeRunFile(alias: string, remoteProjectDir: string, file: RunFileId, content: string): Promise<StageScript> {
+  if (!isTauri()) { await delay(150); return { path: mock.runFilePath(file), content }; }
+  return invoke<StageScript>('write_stage_script', { alias, remoteProjectDir, stage: file, content });
 }
 
 export async function jobStatus(alias: string, jobId?: string): Promise<JobStatus[]> {
@@ -175,6 +260,7 @@ export async function downloadResults(
   alias: string,
   remoteProjectDir: string,
   localDir: string,
+  categories: string[],
   onProgress: (p: UploadProgress) => void
 ): Promise<void> {
   if (!isTauri()) {
@@ -189,8 +275,18 @@ export async function downloadResults(
   const { listen } = await import('@tauri-apps/api/event');
   const un = await listen<UploadProgress>('download://progress', (e) => onProgress(e.payload));
   try {
-    await invoke<void>('download_results', { alias, remoteProjectDir, localDir });
+    await invoke<void>('download_results', { alias, remoteProjectDir, localDir, categories });
   } finally { un(); }
+}
+
+export async function syncLightweightResults(alias: string, remoteProjectDir: string, localProjectDir: string): Promise<string> {
+  if (!isTauri()) { await delay(500); return `${localProjectDir}/synced-results`; }
+  return invoke<string>('sync_lightweight_results', { alias, remoteProjectDir, localProjectDir });
+}
+
+export async function syncRunFileToLocal(alias: string, remoteProjectDir: string, localProjectDir: string, relativePath: string): Promise<void> {
+  if (!isTauri()) { await delay(120); return; }
+  return invoke<void>('sync_run_file_to_local', { alias, remoteProjectDir, localProjectDir, relativePath });
 }
 
 export async function runLocalR(scriptPath: string, resultsDir: string, outputPath: string): Promise<string> {

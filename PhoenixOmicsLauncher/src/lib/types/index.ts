@@ -9,6 +9,8 @@ export type RnaseqRunMode = 'star_salmon' | 'salmon';
 
 export type AnnotationType = 'gtf' | 'gff';
 
+export type NotificationMode = 'action_and_complete' | 'action_only' | 'complete_only' | 'none';
+
 export type PeakCaller = 'seacr' | 'macs2' | 'seacr,macs2';
 
 /** A detected FASTQ sample (one row of the samplesheet). */
@@ -16,6 +18,8 @@ export interface FastqSample {
   sample: string;
   fastq1: string;
   fastq2: string | null;
+  fastq1Bytes?: number;
+  fastq2Bytes?: number | null;
   paired: boolean;
   strandedness: Strandedness;
   /** CUT&RUN only: experimental group / antibody target. */
@@ -24,6 +28,18 @@ export interface FastqSample {
   replicate?: string;
   /** CUT&RUN only: group name of the matching IgG control. */
   control?: string;
+}
+
+export interface InputFileCheck {
+  state: 'valid' | 'missing' | 'invalid' | 'unchecked';
+  message: string;
+  records: number | null;
+}
+
+export interface ReferenceAnnotationValidation {
+  reference: InputFileCheck;
+  annotation: InputFileCheck;
+  compatible: InputFileCheck;
 }
 
 /** Result of scanning a local FASTQ folder. */
@@ -42,6 +58,7 @@ export interface FastqScanResult {
   /** Sample names that resolved to more than one R1 (possible duplicates). */
   duplicates: string[];
   detectedConvention: string | null;
+  inputFileValidation: ReferenceAnnotationValidation;
 }
 
 /** RNA-seq specific pipeline settings. */
@@ -78,6 +95,8 @@ export interface Project {
   annotation: string;        // GTF/GFF3 path
   annotationType: AnnotationType;
   email: string | null;
+  notificationMode: NotificationMode;
+  notificationEmailAuto: boolean;
   pipelineVersion: string;
   settings: PipelineSettings;
   /** Confirmed rows used to generate the nf-core samplesheet. */
@@ -117,7 +136,10 @@ export interface SshAlias {
 export interface SshConnectionStatus {
   ok: boolean;
   alias: string;
-  remoteWorkingDir: string | null;
+  /** Phoenix account detected by `id -un` through the selected SSH alias. */
+  userId: string | null;
+  /** Fixed Ginger Island project parent for the authenticated Phoenix account. */
+  hpcWorkspaceDir: string | null;
   message: string;
   latencyMs: number | null;
 }
@@ -168,8 +190,58 @@ export interface StageScript {
   content: string;
 }
 
-/** An execution attempt belongs to one scientific Project. A resume creates a
- * new attempt with the same frozen scientific configuration. */
+export type RunFileId = 'params' | 'config' | 'run' | 'submit' | 'pilot' | 'overrides' | 'report';
+
+export type EnvironmentState = 'unknown' | 'checking' | 'needs_preparation' | 'preparing' | 'ready' | 'failed';
+
+export type EnvironmentComponentState = 'unknown' | 'queued' | 'checking' | 'downloading' | 'ready' | 'on_demand' | 'failed';
+
+export interface EnvironmentComponent {
+  id: 'runtime' | 'pipeline' | 'containers';
+  label: string;
+  state: EnvironmentComponentState;
+  message: string;
+}
+
+export interface PipelineEnvironment {
+  key: string;
+  userId: string;
+  pipeline: PipelineId;
+  version: string;
+  state: EnvironmentState;
+  environmentDir: string;
+  message: string;
+  jobId: string | null;
+  verificationState: 'not_run' | 'repairing' | 'queued' | 'running' | 'verified' | 'failed';
+  verificationMessage: string;
+  verificationJobId: string | null;
+  verifiedAt: string | null;
+  components: EnvironmentComponent[];
+  checkedAt: string | null;
+}
+
+export interface SharedEnvironmentStatus {
+  key: string;
+  userId: string;
+  state: 'unknown' | 'checking' | 'ready' | 'failed';
+  message: string;
+  components: Array<{
+    id: 'nextflow' | 'apptainer' | 'nfcore';
+    label: string;
+    state: EnvironmentComponentState;
+    message: string;
+  }>;
+  checkedAt: string | null;
+}
+
+export interface ProjectCheckResult {
+  state: 'passed' | 'needs_fix' | 'blocked';
+  message: string;
+  checks: Array<{ name: string; state: 'passed' | 'warning' | 'failed'; message: string }>;
+  fixes: Array<{ id: string; label: string }>;
+}
+
+/** An execution attempt belongs to one editable scientific Project. */
 export type RunAttemptLifecycle =
   | 'ready'
   | 'queued'
@@ -184,6 +256,9 @@ export interface RuntimeResources {
   memoryGb: number;
   timeHours: number;
   partition: string;
+  maxRetries: number;
+  concurrentMemoryBudgetGb: number;
+  processForkCap: number;
 }
 
 export interface RunAttempt {
@@ -197,6 +272,45 @@ export interface RunAttempt {
   startedAt: string | null;
   finishedAt: string | null;
   failureMessage: string | null;
+  executions: StageExecution[];
+  changes: AttemptChange[];
+}
+
+export interface AttemptChange {
+  at: string;
+  kind: 'file' | 'resource' | 'environment';
+  target: string;
+  summary: string;
+  continuation: 'resume' | 'restart' | 'none';
+  automatic: boolean;
+}
+
+export interface StageExecution {
+  stage: RunStageId;
+  job: SubmitResult;
+  mode: 'run' | 'resume';
+  submittedAt: string;
+  finishedAt: string | null;
+  state: RunStageState;
+  selectedSample?: string | null;
+}
+
+export interface ConfirmedHpcDestination {
+  alias: string;
+  userId: string;
+  parent: string;
+  runName: string;
+  remoteDir: string;
+  confirmedAt?: string;
+}
+
+export interface PreparedWorkspace {
+  localProjectDir: string;
+  remoteProjectDir: string;
+  destination: ConfirmedHpcDestination;
+  preparedAt: string;
+  fileCount: number;
+  localResultsDir?: string | null;
 }
 
 /** A Project owns the scientific configuration and can have multiple attempts. */
@@ -206,21 +320,28 @@ export interface ProjectRecord {
   updatedAt: string;
   definition: Project;
   scan: FastqScanResult | null;
-  sampleSheetConfirmed: boolean;
-  referenceConfirmed: boolean;
-  annotationConfirmed: boolean;
+  /** Snapshot of the complete input set explicitly reviewed by the user. */
+  inputValidationConfirmed: string | null;
   pipelineSettingsConfirmed: string | null;
   metadataConfirmed: boolean;
+  /** Complete SSH identity and remote destination explicitly approved for this project. */
+  hpcDestinationConfirmed: ConfirmedHpcDestination | null;
+  /** Editable remote parent; initialized from the authenticated Phoenix account. */
+  hpcWorkspaceParent: string;
   /** Parent selected during Configure; the app creates the named child workspace. */
   localWorkspaceParent: string;
   generatedDir: string;
+  generatedInputSignature: string | null;
+  generatedPipelineSignature: string | null;
   remoteProjectDir: string;
   hpcPrepared: boolean;
+  preparedWorkspace: PreparedWorkspace | null;
+  pilotSample: string | null;
   attempts: RunAttempt[];
 }
 
 export type ProjectLifecycle = 'draft' | 'scanned' | 'prepared' | 'running' | 'completed' | 'failed';
-export type RunStageId = 'smoke' | 'one_sample' | 'full' | 'report';
+export type RunStageId = 'check' | 'pilot' | 'full' | 'report';
 export type RunStageState = 'pending' | 'running' | 'passed' | 'failed' | 'blocked' | 'skipped';
 
 export interface RunStage {
@@ -233,9 +354,10 @@ export interface RunStage {
 }
 
 export type LogSource = 'nextflow' | 'slurm_out' | 'slurm_err';
+export type EnvironmentLogSource = 'preparation' | 'verification';
 
 export interface LogTail {
-  source: LogSource;
+  source: LogSource | EnvironmentLogSource;
   path: string;
   lines: string[];
   truncated: boolean;
@@ -245,4 +367,15 @@ export interface ResultsInfo {
   remoteOutputDir: string;
   multiqcReportPath: string | null;
   hasResults: boolean;
+  downloadOptions: ResultsDownloadOption[];
+}
+
+export interface ResultsDownloadOption {
+  id: 'reports' | 'tables' | 'peaks' | 'tracks' | 'alignments';
+  label: string;
+  description: string;
+  defaultSelected: boolean;
+  available: boolean;
+  fileCount: number;
+  bytes: number;
 }

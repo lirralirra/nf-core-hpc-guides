@@ -2,12 +2,13 @@ use crate::error::{AppError, AppResult};
 use crate::models::{
     FastqScanResult, GeneratedFile, PipelineSettings, Project, ProjectGenerationResult,
 };
+use crate::pipelines;
 use crate::templates;
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Generate the full project tree under `<output_dir>/<hpc_project_name>`.
+/// Generate the local project tree under `<output_dir>/<project_name>`.
 #[tauri::command]
 pub fn generate_project(
     project: Project,
@@ -16,12 +17,15 @@ pub fn generate_project(
     if project.pipeline == "cutandrun" && project.annotation_type != "gtf" {
         return Err(AppError::msg("nf-core/cutandrun requires a GTF annotation; convert GFF3 before creating the project."));
     }
-    let slug = if project.hpc_project_name.is_empty() {
-        slugify(&project.name)
-    } else {
-        slugify(&project.hpc_project_name)
-    };
+    validate_project_fields(&project)?;
+    let slug = slugify(&project.name);
     let root = expand_home_dir(&output_dir)?.join(&slug);
+    if root.exists() && fs::read_dir(&root)?.next().is_some() && !root.join("ginger-island.json").is_file() {
+        return Err(AppError::msg(format!(
+            "Local project folder already contains files: {}. Open that project or choose a different project name.",
+            root.display()
+        )));
+    }
     fs::create_dir_all(root.join("input"))?;
     fs::create_dir_all(root.join("configs"))?;
     fs::create_dir_all(root.join("logs"))?;
@@ -31,6 +35,21 @@ pub fn generate_project(
 
     let scan = crate::commands::fastq::scan_fastq(project.local_fastq_folder.clone())
         .map_err(|e| AppError::msg(format!("could not scan FASTQ folder: {e}")))?;
+    let file_validation = crate::commands::fastq::validate_reference_annotation(
+        project.reference.clone(),
+        project.annotation.clone(),
+    );
+    if file_validation.reference.state != "valid"
+        || file_validation.annotation.state != "valid"
+        || file_validation.compatible.state != "valid"
+    {
+        return Err(AppError::msg(format!(
+            "Reference and annotation validation failed: {}; {}; {}",
+            file_validation.reference.message,
+            file_validation.annotation.message,
+            file_validation.compatible.message
+        )));
+    }
     link_project_inputs(&root, &project, &scan)?;
     let samplesheet = build_samplesheet(&project, &scan)?;
     write_file(&root, "input/samplesheet.csv", &samplesheet, &mut files)?;
@@ -48,6 +67,12 @@ pub fn generate_project(
     )?;
     write_file(
         &root,
+        "configs/attempt_overrides.config",
+        "// Attempt-specific runtime overrides are recorded here.\n",
+        &mut files,
+    )?;
+    write_file(
+        &root,
         "submit.sbatch",
         &templates::submit_sbatch(&project),
         &mut files,
@@ -55,14 +80,8 @@ pub fn generate_project(
     write_file(&root, "run.sh", &templates::run_sh(&project), &mut files)?;
     write_file(
         &root,
-        "scripts/smoke_run.sh",
-        &templates::smoke_run_sh(&project),
-        &mut files,
-    )?;
-    write_file(
-        &root,
-        "scripts/one_sample_run.sh",
-        &templates::one_sample_run_sh(&project),
+        "scripts/pilot_run.sh",
+        &templates::pilot_run_sh(&project),
         &mut files,
     )?;
     write_file(
@@ -80,8 +99,7 @@ pub fn generate_project(
         for f in [
             "run.sh",
             "submit.sbatch",
-            "scripts/smoke_run.sh",
-            "scripts/one_sample_run.sh",
+            "scripts/pilot_run.sh",
             "scripts/make_report.R",
         ] {
             let p = root.join(f);
@@ -109,6 +127,16 @@ fn expand_home_dir(path: &str) -> AppResult<PathBuf> {
 }
 
 fn build_samplesheet(project: &Project, scan: &FastqScanResult) -> AppResult<String> {
+    if !scan.duplicates.is_empty() {
+        return Err(AppError::msg(
+            "Input validation found duplicate FASTQ sample IDs. Rename duplicate files or merge lanes before creating the project.",
+        ));
+    }
+    if !scan.missing_mates.is_empty() {
+        return Err(AppError::msg(
+            "Input validation found FASTQ files without an R1/R2 mate. Add the missing mate or remove the incomplete file before creating the project.",
+        ));
+    }
     let samples = if project.sample_sheet.is_empty() {
         &scan.samples
     } else {
@@ -117,7 +145,7 @@ fn build_samplesheet(project: &Project, scan: &FastqScanResult) -> AppResult<Str
     validate_samplesheet(&project.settings, samples, scan)?;
     let mut out = String::new();
     match &project.settings {
-        PipelineSettings::Rnaseq { .. } => {
+        PipelineSettings::Rnaseq { rnaseq } => {
             out.push_str("sample,fastq_1,fastq_2,strandedness\n");
             for s in samples {
                 let f1 = input_fastq_path(&s.fastq1);
@@ -126,7 +154,18 @@ fn build_samplesheet(project: &Project, scan: &FastqScanResult) -> AppResult<Str
                     .as_ref()
                     .map(|f| input_fastq_path(f))
                     .unwrap_or_default();
-                out.push_str(&format!("{},{},{},{}\n", s.sample, f1, f2, s.strandedness));
+                let strandedness = if rnaseq.strandedness == "auto" {
+                    &s.strandedness
+                } else {
+                    &rnaseq.strandedness
+                };
+                out.push_str(&format!(
+                    "{},{},{},{}\n",
+                    csv_field(&s.sample),
+                    csv_field(&f1),
+                    csv_field(&f2),
+                    csv_field(strandedness)
+                ));
             }
         }
         PipelineSettings::Cutandrun { cutandrun } => {
@@ -144,7 +183,14 @@ fn build_samplesheet(project: &Project, scan: &FastqScanResult) -> AppResult<Str
                 let group = s.group.as_deref().unwrap_or(&s.sample).trim();
                 let replicate = s.replicate.as_deref().unwrap_or("1").trim();
                 let control = s.control.as_deref().unwrap_or("").trim();
-                out.push_str(&format!("{group},{replicate},{f1},{f2},{control}\n"));
+                out.push_str(&format!(
+                    "{},{},{},{},{}\n",
+                    csv_field(group),
+                    csv_field(replicate),
+                    csv_field(&f1),
+                    csv_field(&f2),
+                    csv_field(control)
+                ));
             }
             if cutandrun.use_control
                 && !samples.iter().any(|sample| {
@@ -287,14 +333,29 @@ fn link_project_inputs(root: &Path, project: &Project, scan: &FastqScanResult) -
         link_reference_or_annotation(annotation, root.join("input/annotation"))?;
     }
     if let PipelineSettings::Cutandrun { cutandrun } = &project.settings {
-        let spikein = cutandrun
+        if cutandrun.normalisation_mode == "Spikein" {
+            let spikein = cutandrun
+                .spikein_fasta
+                .as_deref()
+                .filter(|path| !path.trim().is_empty())
+                .ok_or_else(|| {
+                    AppError::msg("CUT&RUN spike-in normalisation requires a local spike-in FASTA.")
+                })?;
+            link_reference_or_annotation(spikein, root.join("input/spikein"))?;
+        } else if let Some(spikein) = cutandrun
             .spikein_fasta
             .as_deref()
             .filter(|path| !path.trim().is_empty())
-            .ok_or_else(|| {
-                AppError::msg("CUT&RUN requires a local spike-in FASTA for offline Phoenix runs.")
-            })?;
-        link_reference_or_annotation(spikein, root.join("input/spikein"))?;
+        {
+            link_reference_or_annotation(spikein, root.join("input/spikein"))?;
+        }
+        if let Some(blacklist) = cutandrun
+            .blacklist
+            .as_deref()
+            .filter(|path| !path.trim().is_empty())
+        {
+            link_reference_or_annotation(blacklist, root.join("input/blacklist"))?;
+        }
     }
     Ok(())
 }
@@ -338,6 +399,47 @@ fn link_or_copy(source: &Path, target: &Path) -> AppResult<()> {
 
 fn input_fastq_path(relative: &str) -> String {
     format!("input/fastq/{}", relative.replace('\\', "/"))
+}
+
+fn csv_field(value: &str) -> String {
+    if value.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", value.replace('"', "\"\""))
+    } else {
+        value.to_string()
+    }
+}
+
+fn validate_project_fields(project: &Project) -> AppResult<()> {
+    if project.name.trim().is_empty() {
+        return Err(AppError::msg("Project name is required."));
+    }
+    pipelines::pinned_pipeline(&project.pipeline, &project.pipeline_version)?;
+    if !matches!(project.notification_mode.as_str(), "action_and_complete" | "action_only" | "complete_only" | "none") {
+        return Err(AppError::msg("Notification preference is not valid."));
+    }
+    if let Some(email) = project
+        .email
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
+        let valid = !email.contains(['\n', '\r'])
+            && email.len() <= 254
+            && email.split_once('@').is_some_and(|(name, domain)| {
+                !name.is_empty()
+                    && domain.contains('.')
+                    && email.bytes().all(|byte| {
+                        byte.is_ascii_alphanumeric()
+                            || matches!(byte, b'@' | b'.' | b'_' | b'-' | b'+')
+                    })
+            });
+        if !valid {
+            return Err(AppError::msg("Notification email is not valid."));
+        }
+    }
+    if project.notification_mode != "none" && project.email.as_deref().map_or(true, |value| value.trim().is_empty()) {
+        return Err(AppError::msg("Notification email is required unless notifications are disabled."));
+    }
+    Ok(())
 }
 
 fn write_file(
@@ -395,6 +497,8 @@ mod tests {
                 sample: "original".into(),
                 fastq1: "original_R1.fastq.gz".into(),
                 fastq2: Some("original_R2.fastq.gz".into()),
+                fastq1_bytes: Some(10),
+                fastq2_bytes: Some(10),
                 paired: true,
                 strandedness: "auto".into(),
                 group: None,
@@ -411,6 +515,23 @@ mod tests {
             missing_mates: vec![],
             duplicates: vec![],
             detected_convention: None,
+            input_file_validation: crate::models::ReferenceAnnotationValidation {
+                reference: crate::models::InputFileCheck {
+                    state: "valid".into(),
+                    message: "test".into(),
+                    records: Some(1),
+                },
+                annotation: crate::models::InputFileCheck {
+                    state: "valid".into(),
+                    message: "test".into(),
+                    records: Some(1),
+                },
+                compatible: crate::models::InputFileCheck {
+                    state: "valid".into(),
+                    message: "test".into(),
+                    records: Some(1),
+                },
+            },
         }
     }
 
@@ -420,6 +541,8 @@ mod tests {
             sample: "treated_rep1".into(),
             fastq1: "original_R1.fastq.gz".into(),
             fastq2: Some("original_R2.fastq.gz".into()),
+            fastq1_bytes: Some(10),
+            fastq2_bytes: Some(10),
             paired: true,
             strandedness: "forward".into(),
             group: None,
@@ -449,6 +572,8 @@ mod tests {
             sample: "sample_1".into(),
             fastq1: "other_R1.fastq.gz".into(),
             fastq2: None,
+            fastq1_bytes: Some(10),
+            fastq2_bytes: None,
             paired: false,
             strandedness: "auto".into(),
             group: None,

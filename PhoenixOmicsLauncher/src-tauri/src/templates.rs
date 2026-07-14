@@ -3,6 +3,7 @@
 //! The generator fills placeholders; users should rarely edit the output.
 
 use crate::models::{PipelineSettings, Project};
+use crate::pipelines;
 
 /// Phoenix SLURM + Apptainer executor config (shared by both pipelines).
 pub fn nextflow_config(pipeline: &str) -> String {
@@ -13,8 +14,6 @@ pub fn nextflow_config(pipeline: &str) -> String {
 
 executor {{
     name            = 'slurm'
-    queueSize       = 20
-    submitRateLimit = '10/1min'
     exitReadTimeout = '60 min'
     pollInterval    = '30 sec'
 }}
@@ -23,21 +22,26 @@ process {{
     executor = 'slurm'
     queue    = 'batch'
     clusterOptions = '--mail-type=NONE'
+    maxRetries = 10
+    errorStrategy = {{ task.exitStatus in [137, 143, 247] ? 'retry' : 'terminate' }}
+    resourceLimits = [ cpus: 32, memory: 350.GB, time: 168.h ]
 
-    withLabel:process_low    {{ cpus = 2; memory = '8 GB';  time = '4h'  }}
-    withLabel:process_medium {{ cpus = 4; memory = '16 GB'; time = '8h'  }}
-    withLabel:process_high   {{ cpus = 8; memory = '64 GB'; time = '24h' }}
+    // Known OOM/walltime exits retry only the failed task. Each retry increases
+    // memory and walltime; resourceLimits prevents unschedulable requests.
+    withLabel:process_low    {{ cpus = 2; memory = {{ 8.GB  * task.attempt }}; time = {{ 4.h  * task.attempt }}; maxForks = 10 }}
+    withLabel:process_medium {{ cpus = 4; memory = {{ 16.GB * task.attempt }}; time = {{ 8.h  * task.attempt }}; maxForks = 10 }}
+    withLabel:process_high   {{ cpus = 8; memory = {{ 64.GB * task.attempt }}; time = {{ 24.h * task.attempt }}; maxForks = 5  }}
 
     // ---- Large-genome overrides (uncomment + tune for big genomes) ----
     // withName: '.*:STAR_GENOMEGENERATE' {{ cpus = 8; memory = '320 GB'; time = '48h'; queue = 'highmem' }}
-    // withName: '.*:STAR_ALIGN'          {{ cpus = 8; memory = '130 GB'; time = '24h'; queue = 'icelake'; maxForks = 2 }}
+    // 350 GB concurrent-memory budget: floor(350 / 130) = 2 STAR samples at once.
+    withName: '.*:STAR_ALIGN'             {{ maxForks = 2 }}
 }}
 
 // Apptainer is the container runtime on Phoenix.
 apptainer {{
     enabled    = true
     autoMounts = true
-    runOptions = '--bind /scratchdata1'
 }}
 "#
     )
@@ -95,7 +99,7 @@ pub fn params_yaml(project: &Project) -> String {
                 s.push_str(&format!("spikein_fasta: input/spikein/{}\n", file_name(fa)));
             }
             if let Some(bl) = &cutandrun.blacklist {
-                s.push_str(&format!("blacklist: {bl}\n"));
+                s.push_str(&format!("blacklist: input/blacklist/{}\n", file_name(bl)));
             }
             if cutandrun.peak_caller.contains("macs2") {
                 if let Some(gs) = &cutandrun.effective_genome_size {
@@ -109,11 +113,17 @@ pub fn params_yaml(project: &Project) -> String {
 
 /// SLURM driver wrapper submitted with `sbatch submit.sbatch`.
 pub fn submit_sbatch(project: &Project) -> String {
-    let email = match &project.email {
-        Some(e) if !e.is_empty() => {
-            format!("#SBATCH --mail-type=END,FAIL\n#SBATCH --mail-user={e}\n")
+    let mail_type = match project.notification_mode.as_str() {
+        "action_only" => Some("FAIL"),
+        "complete_only" => Some("END"),
+        "none" => None,
+        _ => Some("END,FAIL"),
+    };
+    let email = match (&project.email, mail_type) {
+        (Some(e), Some(mail_type)) if !e.is_empty() => {
+            format!("#SBATCH --mail-type={mail_type}\n#SBATCH --mail-user={e}\n")
         }
-        _ => "# #SBATCH --mail-type=END,FAIL\n# #SBATCH --mail-user=you@adelaide.edu.au\n".into(),
+        _ => "# Email notifications disabled\n".into(),
     };
     format!(
         r##"#!/usr/bin/env bash
@@ -134,35 +144,42 @@ exec bash run.sh "$@"
 
 /// The actual Nextflow invocation. Loads Phoenix modules, runs fully offline.
 pub fn run_sh(project: &Project) -> String {
-    let repo = if project.pipeline == "cutandrun" {
-        "nf-core/cutandrun"
-    } else {
-        "nf-core/rnaseq"
-    };
+    let nextflow_module = pipelines::pinned_pipeline(&project.pipeline, &project.pipeline_version)
+        .map(|spec| spec.nextflow_module)
+        .unwrap_or("Nextflow/25.10.2");
     format!(
         r##"#!/usr/bin/env bash
 set -euo pipefail
 mkdir -p logs
+ENV_ROOT="/hpcfs/users/$USER/GingerIsland/environment"
+ENV_DIR="$ENV_ROOT/bundles/{pipeline}/{version}"
+PIPELINE_WORKFLOW=$(cat "$ENV_DIR/workflow.path" 2>/dev/null || true)
+case "$PIPELINE_WORKFLOW" in "$ENV_DIR"/offline_bundle/*) ;; *) PIPELINE_WORKFLOW="";; esac
 
-# --- Phoenix HPC environment (adjust module versions if Phoenix changes them) ---
-# Compute nodes have NO internet. Pre-pull the pipeline ONCE on a login node:
-#   nextflow pull {repo} -r {version}
+# --- Phoenix HPC environment ---
 module purge 2> /dev/null || true
-module load Nextflow/25.10.2 2> /dev/null || true
+module load {nextflow_module} 2> /dev/null || true
 module load Apptainer/1.2.5-GCCcore-12.3.0 2> /dev/null || true
 
 export NXF_OPTS='-Xms1g -Xmx4g'
-export NXF_OFFLINE='true'
-CACHE_DIR="${{NXF_APPTAINER_CACHEDIR:-$PWD/apptainer_cache}}"
+export NXF_HOME="$ENV_ROOT/cache/nextflow"
+CACHE_DIR="$ENV_ROOT/cache/apptainer"
 export NXF_APPTAINER_CACHEDIR="$CACHE_DIR"
 export NXF_SINGULARITY_CACHEDIR="$CACHE_DIR"
 export APPTAINER_CACHEDIR="$CACHE_DIR"
-mkdir -p "$CACHE_DIR"
+mkdir -p "$NXF_HOME" "$CACHE_DIR" "$ENV_DIR/tmp"
+export TMPDIR="$ENV_DIR/tmp"
 
 if ! command -v nextflow > /dev/null 2>&1; then
   echo "ERROR: nextflow not found in PATH. Load/install Nextflow first." >&2
   exit 1
 fi
+
+if ! test -f "$PIPELINE_WORKFLOW/nextflow.config"; then
+  echo "ERROR: offline pipeline bundle is missing. Prepare the environment in Ginger Island first." >&2
+  exit 1
+fi
+export NXF_OFFLINE='true'
 
 RESUME_FLAG=()
 if [[ "${{1:-}}" == "--resume" ]]; then
@@ -170,101 +187,26 @@ if [[ "${{1:-}}" == "--resume" ]]; then
   shift
 fi
 
-nextflow run {repo} \
-  -r {version} \
+nextflow run "$PIPELINE_WORKFLOW" \
   -offline \
   -profile apptainer \
   -params-file configs/params.yaml \
   -c nextflow.config \
+  -c configs/attempt_overrides.config \
   -work-dir work \
   "${{RESUME_FLAG[@]}}" \
   "$@" 2>&1 | tee logs/full_run.log
 "##,
-        repo = repo,
-        version = project.pipeline_version
-    )
-}
-
-pub fn smoke_run_sh(project: &Project) -> String {
-    let repo = if project.pipeline == "cutandrun" {
-        "nf-core/cutandrun"
-    } else {
-        "nf-core/rnaseq"
-    };
-    format!(
-        r##"#!/usr/bin/env bash
-#SBATCH --job-name={pipeline}_smoke
-#SBATCH --ntasks=1
-#SBATCH --cpus-per-task=1
-#SBATCH --mem=8GB
-#SBATCH --time=08:00:00
-#SBATCH -p batch
-#SBATCH --mail-type=NONE
-set -euo pipefail
-cd "$(dirname "$0")/.."
-mkdir -p logs reports work apptainer_cache
-
-module purge 2> /dev/null || true
-module load Nextflow/25.10.2 2> /dev/null || true
-module load Apptainer/1.2.5-GCCcore-12.3.0 2> /dev/null || true
-
-export NXF_OPTS='-Xms1g -Xmx4g'
-export NXF_APPTAINER_CACHEDIR="${{NXF_APPTAINER_CACHEDIR:-$PWD/apptainer_cache}}"
-export NXF_SINGULARITY_CACHEDIR="$NXF_APPTAINER_CACHEDIR"
-export APPTAINER_CACHEDIR="$NXF_APPTAINER_CACHEDIR"
-
-RESUME_FLAG=()
-if [[ "${{1:-}}" == "--resume" ]]; then
-  RESUME_FLAG=(-resume)
-fi
-
-REPORT="reports/smoke_test_report.md"
-{{
-  echo "# Smoke Test Report"
-  echo
-  echo "Generated: $(date)"
-  echo
-  echo "Question: Can Phoenix, nf-core, Nextflow and Apptainer run at all?"
-  echo
-  echo "Pipeline: {repo} {version}"
-}} > "$REPORT"
-
-if ! command -v nextflow > /dev/null 2>&1; then
-  echo "ERROR: nextflow not found. Check the Phoenix Nextflow module." | tee -a "$REPORT" >&2
-  exit 1
-fi
-
-echo "Preflight: Nextflow preview on reviewed project inputs..."
-nextflow run {repo} \
-  -r {version} \
-  -profile apptainer \
-  -preview \
-  -params-file configs/params.yaml \
-  -c nextflow.config \
-  2>&1 | tee logs/preflight_preview.log
-
-echo "Smoke: nf-core test profile to prepare runtime/cache..."
-nextflow run {repo} \
-  -r {version} \
-  -profile test,apptainer \
-  -c nextflow.config \
-  "${{RESUME_FLAG[@]}}" \
-  2>&1 | tee logs/smoke_run.log
-
-echo "Smoke test passed." >> "$REPORT"
-	"##,
+        version = project.pipeline_version,
         pipeline = project.pipeline,
-        repo = repo,
-        version = project.pipeline_version
+        nextflow_module = nextflow_module
     )
 }
 
-pub fn one_sample_run_sh(project: &Project) -> String {
-    let repo = if project.pipeline == "cutandrun" {
-        "nf-core/cutandrun"
-    } else {
-        "nf-core/rnaseq"
-    };
+pub fn pilot_run_sh(project: &Project) -> String {
+    let nextflow_module = pipelines::pinned_pipeline(&project.pipeline, &project.pipeline_version)
+        .map(|spec| spec.nextflow_module)
+        .unwrap_or("Nextflow/25.10.2");
     let selection_loop = if project.pipeline == "cutandrun" {
         r#"tail -n +2 input/samplesheet.csv | while IFS=, read -r group replicate fastq_1 fastq_2 control rest; do
         [[ -z "$group" ]] && continue
@@ -285,14 +227,14 @@ selected_line="$(awk -F, 'BEGIN{OFS=","} {$5=""; print}' <<< "$selected_line")"#
     } else {
         ""
     };
-    let one_sample_args = if project.pipeline == "cutandrun" {
+    let pilot_args = if project.pipeline == "cutandrun" {
         "--use_control false"
     } else {
         ""
     };
     format!(
         r##"#!/usr/bin/env bash
-#SBATCH --job-name={pipeline}_one_sample
+#SBATCH --job-name={pipeline}_pilot
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=8GB
@@ -301,23 +243,39 @@ selected_line="$(awk -F, 'BEGIN{OFS=","} {$5=""; print}' <<< "$selected_line")"#
 #SBATCH --mail-type=NONE
 set -euo pipefail
 cd "$(dirname "$0")/.."
-mkdir -p logs reports work apptainer_cache
+mkdir -p logs reports work
 
 SAMPLE_MODE="${{SAMPLE_MODE:-largest}}"
 SAMPLE_ID="${{SAMPLE_ID:-}}"
-REPORT="reports/one_sample_validation_report.md"
-TRACE="logs/one_sample_trace_${{SLURM_JOB_ID:-manual_$(date +%Y%m%d_%H%M%S)}}.txt"
-ONE_SAMPLE_SHEET="input/one_sample.samplesheet.csv"
+REPORT="reports/pilot_validation_report.md"
+TRACE="logs/pilot_trace_${{SLURM_JOB_ID:-manual_$(date +%Y%m%d_%H%M%S)}}.txt"
+PILOT_SHEET="input/pilot.samplesheet.csv"
+ENV_ROOT="/hpcfs/users/$USER/GingerIsland/environment"
+ENV_DIR="$ENV_ROOT/bundles/{pipeline}/{version}"
+PIPELINE_WORKFLOW=$(cat "$ENV_DIR/workflow.path" 2>/dev/null || true)
+case "$PIPELINE_WORKFLOW" in "$ENV_DIR"/offline_bundle/*) ;; *) PIPELINE_WORKFLOW="";; esac
 
 module purge 2> /dev/null || true
-module load Nextflow/25.10.2 2> /dev/null || true
+module load {nextflow_module} 2> /dev/null || true
 module load Apptainer/1.2.5-GCCcore-12.3.0 2> /dev/null || true
 
 export NXF_OPTS='-Xms1g -Xmx4g'
 export NXF_OFFLINE='true'
-export NXF_APPTAINER_CACHEDIR="${{NXF_APPTAINER_CACHEDIR:-$PWD/apptainer_cache}}"
+export NXF_HOME="$ENV_ROOT/cache/nextflow"
+export NXF_APPTAINER_CACHEDIR="$ENV_ROOT/cache/apptainer"
 export NXF_SINGULARITY_CACHEDIR="$NXF_APPTAINER_CACHEDIR"
 export APPTAINER_CACHEDIR="$NXF_APPTAINER_CACHEDIR"
+
+if ! test -f "$PIPELINE_WORKFLOW/nextflow.config"; then
+  echo "ERROR: offline pipeline bundle is missing. Prepare the environment in Ginger Island first." >&2
+  exit 1
+fi
+
+RESUME_FLAG=()
+if [[ "${{1:-}}" == "--resume" ]]; then
+  RESUME_FLAG=(-resume)
+  shift
+fi
 
 file_size() {{
   local file="$1"
@@ -345,15 +303,15 @@ select_sample_line() {{
   esac
 }}
 
-head -n 1 input/samplesheet.csv > "$ONE_SAMPLE_SHEET"
+head -n 1 input/samplesheet.csv > "$PILOT_SHEET"
 selected_line="$(select_sample_line)"
 [[ -n "$selected_line" ]] || {{ echo "No sample selected from input/samplesheet.csv" >&2; exit 1; }}
 {clear_control}
-echo "$selected_line" >> "$ONE_SAMPLE_SHEET"
+echo "$selected_line" >> "$PILOT_SHEET"
 selected_sample="$(printf '%s\n' "$selected_line" | cut -d, -f1)"
 
 {{
-  echo "# One Sample Validation Report"
+  echo "# Pilot Run Report"
   echo
   echo "Generated: $(date)"
   echo
@@ -363,30 +321,29 @@ selected_sample="$(printf '%s\n' "$selected_line" | cut -d, -f1)"
   echo "Sample mode: $SAMPLE_MODE"
 }} > "$REPORT"
 
-nextflow run {repo} \
-  -r {version} \
+nextflow run "$PIPELINE_WORKFLOW" \
   -offline \
   -profile apptainer \
   -params-file configs/params.yaml \
-  --input "$ONE_SAMPLE_SHEET" \
-  {one_sample_args} \
-  --outdir results/one_sample_validation \
+  --input "$PILOT_SHEET" \
+  {pilot_args} \
+  --outdir results/pilot \
   -c nextflow.config \
-  -work-dir work/one_sample_validation \
-  -resume \
+  -work-dir work/pilot \
+  "${{RESUME_FLAG[@]}}" \
   -with-trace "$TRACE" \
-  2>&1 | tee logs/one_sample_run.log
+  2>&1 | tee logs/pilot_run.log
 
-echo "One sample validation passed." >> "$REPORT"
+echo "Pilot run passed." >> "$REPORT"
 echo "Trace file: $TRACE" >> "$REPORT"
 echo "Review the largest alignment and reference-preparation rows in the trace before the full run." >> "$REPORT"
 	"##,
         pipeline = project.pipeline,
-        repo = repo,
         version = project.pipeline_version,
         selection_loop = selection_loop,
         clear_control = clear_control,
-        one_sample_args = one_sample_args
+        pilot_args = pilot_args,
+        nextflow_module = nextflow_module
     )
 }
 
@@ -408,6 +365,9 @@ cat("Wrote", out, "\\n")
 }
 
 pub fn readme(project: &Project) -> String {
+    let repo = pipelines::pinned_pipeline(&project.pipeline, &project.pipeline_version)
+        .map(|pipeline| pipeline.repo)
+        .unwrap_or("unsupported pipeline");
     format!(
         r#"# {name}
 
@@ -422,10 +382,8 @@ Generated by **Ginger Island** for `{repo}` v{version}.
 
 ## Run on Phoenix
 ```bash
-# One-time, on a login node (compute nodes are offline):
-nextflow pull {repo} -r {version}
-
-# From the project directory:
+# First use Ginger Island > Prerequisites > Prepare offline environment.
+# Then, from the project directory:
 sbatch submit.sbatch
 ```
 
@@ -438,11 +396,7 @@ tail -f .nextflow.log
 Results land in `results/` (open `results/multiqc/.../multiqc_report.html`).
 "#,
         name = project.name,
-        repo = if project.pipeline == "cutandrun" {
-            "nf-core/cutandrun"
-        } else {
-            "nf-core/rnaseq"
-        },
+        repo = repo,
         version = project.pipeline_version
     )
 }
@@ -481,6 +435,7 @@ mod tests {
             annotation: "/data/inputs/MorexV3.gtf".into(),
             annotation_type: "gtf".into(),
             email: None,
+            notification_mode: "none".into(),
             pipeline_version: "3.2.2".into(),
             settings: PipelineSettings::Cutandrun {
                 cutandrun: CutAndRunSettings {
@@ -507,10 +462,33 @@ mod tests {
     }
 
     #[test]
-    fn cutandrun_one_sample_uses_cutandrun_columns_without_igg_pairing() {
-        let script = one_sample_run_sh(&cutandrun_project());
+    fn cutandrun_pilot_uses_cutandrun_columns_without_igg_pairing() {
+        let script = pilot_run_sh(&cutandrun_project());
         assert!(script.contains("read -r group replicate fastq_1 fastq_2 control rest"));
         assert!(script.contains("$5=\"\"; print"));
         assert!(script.contains("--use_control false"));
+    }
+
+    #[test]
+    fn remote_runs_only_use_the_prepared_offline_bundle() {
+        let project = cutandrun_project();
+        for script in [run_sh(&project), pilot_run_sh(&project)] {
+            assert!(script.contains("PIPELINE_WORKFLOW=$(cat \"$ENV_DIR/workflow.path\""));
+            assert!(script.contains("case \"$PIPELINE_WORKFLOW\" in \"$ENV_DIR\"/offline_bundle/*"));
+            assert!(script.contains("nextflow run \"$PIPELINE_WORKFLOW\""));
+            assert!(script.contains("NXF_OFFLINE='true'"));
+            assert!(script.contains("-offline"));
+            assert!(!script.contains("nextflow pull"));
+        }
+    }
+
+    #[test]
+    fn known_resource_failures_scale_with_bounded_retries() {
+        let config = nextflow_config("rnaseq");
+        assert!(config.contains("maxRetries = 10"));
+        assert!(config.contains("task.exitStatus in [137, 143, 247]"));
+        assert!(config.contains("memory = { 64.GB * task.attempt }"));
+        assert!(config.contains("time = { 24.h * task.attempt }"));
+        assert!(config.contains("resourceLimits = [ cpus: 32, memory: 350.GB, time: 168.h ]"));
     }
 }

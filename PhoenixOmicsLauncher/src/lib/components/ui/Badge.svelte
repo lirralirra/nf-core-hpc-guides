@@ -15,6 +15,6 @@
     destructive: 'bg-destructive/15 text-destructive border-destructive/25'
   };
 </script>
-<span class={cn('inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium', variants[variant], className)}>
+<span class={cn('inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[13px] font-medium', variants[variant], className)}>
   {@render children?.()}
 </span>

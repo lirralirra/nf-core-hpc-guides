@@ -1,9 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Button, Input, Select, Separator } from '$lib/components/ui';
+  import { Button, Select } from '$lib/components/ui';
+  import OperationAction from '$lib/components/OperationAction.svelte';
   import { app } from '$lib/stores/project.svelte';
-  import { listSshAliases, testConnection, remoteWorkingDir } from '$lib/tauri/api';
-  import { CheckCircle2, XCircle, RefreshCw, Loader2, Server } from 'lucide-svelte';
+  import { listSshAliases, testConnection } from '$lib/tauri/api';
+  import { revealNextStep } from '$lib/utils/flowNavigation';
+  import { XCircle, RefreshCw, Loader2, Server } from 'lucide-svelte';
 
   let loading = $state(false);
   let testing = $state(false);
@@ -23,20 +25,21 @@
   async function onSelect(alias: string) {
     app.selectedAlias = alias;
     app.connection = null;
-    app.hpcWorkspaceDir = '';
-    // auto-detect remote working dir on selection
-    try {
-      await remoteWorkingDir(alias);
-    } catch { /* surfaced on Test Connection */ }
+    app.save();
   }
 
   async function test() {
     if (!app.selectedAlias) return;
     testing = true; error = null;
     try {
-      app.connection = await testConnection(app.selectedAlias, app.phoenixUserId);
+      app.connection = await testConnection(app.selectedAlias);
+      if (app.connection.ok) app.applyDetectedAccount(app.connection.userId);
+      if (!app.activeProject.hpcWorkspaceParent && app.connection.ok) {
+        app.activeProject.hpcWorkspaceParent = app.connection.hpcWorkspaceDir ?? '';
+      }
       app.remoteProjectDir = app.project.name ? app.computeRemoteDir() : '';
       app.save();
+      if (app.connection.ok) revealNextStep('hpc-environment');
     } catch (e) { error = String(e); }
     finally { testing = false; }
   }
@@ -68,10 +71,6 @@
 
 <div class="space-y-4">
   <div class="connection-controls">
-    <div class="user-id-field">
-      <div class="flex items-center gap-1.5 text-sm font-medium">Phoenix user ID</div>
-      <Input bind:value={app.phoenixUserId} placeholder="a1234567" spellcheck={false} />
-    </div>
     <div class="flex-1 space-y-1.5">
       <div class="flex items-center gap-1.5 text-sm font-medium">
         <Server class="h-4 w-4 text-muted-foreground" /> SSH Alias
@@ -83,31 +82,23 @@
       {:else if app.aliases.length === 0}
         <div class="text-sm text-muted-foreground">No aliases found in ~/.ssh/config</div>
       {:else}
-        <Select value={app.selectedAlias ?? ''} options={aliasOptions} onchange={onSelect} placeholder="Choose p1 or p2" />
+        <Select id="ssh-alias" value={app.selectedAlias ?? ''} options={aliasOptions} onchange={onSelect} placeholder="Choose p1 or p2" />
       {/if}
     </div>
     <Button class="reload-button" variant="outline" size="icon" onclick={loadAliases} title="Reload ~/.ssh/config">
       <RefreshCw class="h-4 w-4" />
     </Button>
-    <Button onclick={test} disabled={!app.selectedAlias || testing}>
-      {#if testing}<Loader2 class="h-4 w-4 animate-spin" />{/if}
-      Test Connection
-    </Button>
+    <OperationAction operation="sshConnect" phase={testing ? 'working' : app.connection?.ok ? 'done' : 'action'} onclick={test} disabled={!app.selectedAlias} />
   </div>
 
   {#if app.connection}
-    <Separator />
-    <div class:connection-success={app.connection.ok} class:connection-failed={!app.connection.ok} class="connection-status">
-      <div class="flex items-center gap-2">
-        {#if app.connection.ok}
-          <CheckCircle2 class="h-5 w-5 text-success" />
-          <span class="font-medium text-success">Connected</span>
-        {:else}
-          <XCircle class="h-5 w-5 text-destructive" />
-          <span class="font-medium text-destructive">Connection failed</span>
-        {/if}
+    {#if app.connection.ok}
+      <div class="connection-details">
+        <div><span>HPC project parent</span><code>{app.connection.hpcWorkspaceDir}</code></div>
       </div>
-    </div>
+    {:else}
+      <div class="connection-message"><XCircle class="h-4 w-4" /><span>{app.connection.message}</span></div>
+    {/if}
   {/if}
 
   {#if error}
@@ -116,11 +107,11 @@
 </div>
 
 <style>
-  .connection-controls { display: grid; grid-template-columns: minmax(150px, .55fr) minmax(230px, 1fr) auto auto; align-items: end; gap: .7rem; }
-  .user-id-field { display: grid; gap: .38rem; }
-  .user-id-field :global(input) { height: 2.25rem; }
-  .connection-status { border: 1px solid #d5e0e2; border-radius: 6px; background: #f7faf9; padding: 1rem; }
-  .connection-status.connection-success { border-color: #9aca9b; background: #eef9ee; }
-  .connection-status.connection-failed { border-color: #e8b7a4; background: #fff5f1; }
-  @media (max-width: 700px) { .connection-controls { grid-template-columns: 1fr auto; } .user-id-field { grid-column: 1 / -1; } .connection-controls > :global(button:last-child) { grid-column: 1 / -1; width: 100%; } }
+  .connection-controls { display: grid; grid-template-columns: minmax(230px, 1fr) auto auto; align-items: end; gap: .7rem; }
+  .connection-details { display: grid; grid-template-columns: minmax(0, 1fr); gap: .65rem; border-top: 1px solid hsl(var(--border)); padding-top: .9rem; }
+  .connection-details div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: .75rem; align-items: start; }
+  .connection-details span { color: hsl(var(--muted-foreground)); font-size: .875rem; font-weight: 500; }
+  .connection-details code { overflow-wrap: anywhere; color: hsl(var(--foreground)); font-size: .875rem; }
+  .connection-message { display: flex; align-items: flex-start; gap: .5rem; border-top: 1px solid hsl(var(--destructive) / .25); padding-top: .85rem; color: hsl(var(--destructive)); font-size: .9rem; line-height: 1.5; }
+  @media (max-width: 700px) { .connection-controls { grid-template-columns: 1fr auto; } .connection-controls > :global(button:last-child) { grid-column: 1 / -1; width: 100%; } .connection-details { grid-template-columns: 1fr; } .connection-details div { grid-template-columns: 1fr; gap: .2rem; } }
 </style>

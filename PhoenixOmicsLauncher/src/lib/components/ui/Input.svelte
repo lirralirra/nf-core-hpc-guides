@@ -2,12 +2,14 @@
   import { cn } from '$lib/utils';
   import type { HTMLInputAttributes } from 'svelte/elements';
   interface Props extends HTMLInputAttributes { class?: string; value?: string | number | null }
-  let { class: className = '', value = $bindable(''), ...rest }: Props = $props();
+  let { class: className = '', value = $bindable(''), id, name, ...rest }: Props = $props();
 </script>
 <input
+  {id}
+  name={name ?? id}
   bind:value
   class={cn(
-    'flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+    'flex h-11 w-full rounded-md border border-input bg-white px-3 py-1 text-[15px] shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
     className
   )}
   {...rest}

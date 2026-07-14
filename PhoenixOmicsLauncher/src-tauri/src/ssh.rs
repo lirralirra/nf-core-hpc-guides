@@ -5,6 +5,9 @@ use crate::error::{AppError, AppResult};
 use crate::models::SshAlias;
 use std::io::Write;
 use std::process::{Command, Stdio};
+use std::sync::{Mutex, OnceLock};
+use std::thread;
+use std::time::Duration;
 
 /// Read ~/.ssh/config and return the defined `Host` aliases (wildcards skipped).
 pub fn parse_ssh_config() -> AppResult<Vec<SshAlias>> {
@@ -74,9 +77,25 @@ pub fn run_ssh(alias: &str, remote_cmd: &str) -> AppResult<String> {
     run_ssh_with_user(alias, None, remote_cmd)
 }
 
-/// Run an SSH command while explicitly selecting the Phoenix user ID.
-pub fn run_ssh_as(alias: &str, user: &str, remote_cmd: &str) -> AppResult<String> {
-    run_ssh_with_user(alias, Some(user), remote_cmd)
+/// Retry read-only status queries when Phoenix drops the transport. Mutating
+/// commands deliberately use `run_ssh` so they can never be replayed.
+pub fn run_ssh_read(alias: &str, remote_cmd: &str) -> AppResult<String> {
+    static READ_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    let _guard = READ_LOCK
+        .get_or_init(|| Mutex::new(()))
+        .lock()
+        .map_err(|_| AppError::Command("SSH status channel stopped".into()))?;
+    let mut attempt = 0;
+    loop {
+        match run_ssh(alias, remote_cmd) {
+            Ok(output) => return Ok(output),
+            Err(error) if attempt < 2 && is_transient_transport_error(&error.to_string()) => {
+                attempt += 1;
+                thread::sleep(Duration::from_millis(250 * attempt));
+            }
+            Err(error) => return Err(error),
+        }
+    }
 }
 
 /// Run a remote command with content supplied safely through SSH stdin.
@@ -102,6 +121,12 @@ fn ssh_command(alias: &str, user: Option<&str>, remote_cmd: &str) -> Command {
         "-o",
         "ConnectTimeout=15",
         "-o",
+        "ConnectionAttempts=2",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "ServerAliveCountMax=2",
+        "-o",
         "StrictHostKeyChecking=accept-new",
         "-o",
         "RequestTTY=no",
@@ -115,6 +140,24 @@ fn ssh_command(alias: &str, user: Option<&str>, remote_cmd: &str) -> Command {
     command
 }
 
+fn is_transient_transport_error(message: &str) -> bool {
+    let message = message.to_ascii_lowercase();
+    [
+        "connection reset",
+        "connection closed",
+        "broken pipe",
+        "operation timed out",
+        "connection timed out",
+        "connection refused",
+        "network is unreachable",
+        "no route to host",
+        "could not resolve hostname",
+        "kex_exchange_identification",
+    ]
+    .iter()
+    .any(|pattern| message.contains(pattern))
+}
+
 fn finish_ssh(alias: &str, out: std::process::Output) -> AppResult<String> {
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
@@ -125,5 +168,23 @@ fn finish_ssh(alias: &str, out: std::process::Output) -> AppResult<String> {
         } else {
             err
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_transient_transport_error;
+
+    #[test]
+    fn classifies_transient_ssh_transport_failures() {
+        assert!(is_transient_transport_error(
+            "kex_exchange_identification: read: Connection reset by peer"
+        ));
+        assert!(is_transient_transport_error(
+            "ssh: connect to host p2 port 22: Operation timed out"
+        ));
+        assert!(!is_transient_transport_error(
+            "permission denied while creating environment directory"
+        ));
     }
 }

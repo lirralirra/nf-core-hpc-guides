@@ -1,0 +1,8 @@
+chrOatToy1	GingerIsland	gene	1	180	.	+	.	gene_id "OAT_TOY_GENE001"; gene_name "OatToyA";
+chrOatToy1	GingerIsland	transcript	1	180	.	+	.	gene_id "OAT_TOY_GENE001"; transcript_id "OAT_TOY_TX001"; gene_name "OatToyA";
+chrOatToy1	GingerIsland	exon	1	90	.	+	.	gene_id "OAT_TOY_GENE001"; transcript_id "OAT_TOY_TX001"; exon_number "1";
+chrOatToy1	GingerIsland	exon	120	180	.	+	.	gene_id "OAT_TOY_GENE001"; transcript_id "OAT_TOY_TX001"; exon_number "2";
+chrOatToy2	GingerIsland	gene	1	180	.	-	.	gene_id "OAT_TOY_GENE002"; gene_name "OatToyB";
+chrOatToy2	GingerIsland	transcript	1	180	.	-	.	gene_id "OAT_TOY_GENE002"; transcript_id "OAT_TOY_TX002"; gene_name "OatToyB";
+chrOatToy2	GingerIsland	exon	1	80	.	-	.	gene_id "OAT_TOY_GENE002"; transcript_id "OAT_TOY_TX002"; exon_number "1";
+chrOatToy2	GingerIsland	exon	110	180	.	-	.	gene_id "OAT_TOY_GENE002"; transcript_id "OAT_TOY_TX002"; exon_number "2";

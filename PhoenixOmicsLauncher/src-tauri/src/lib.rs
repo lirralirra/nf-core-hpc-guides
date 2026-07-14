@@ -10,10 +10,12 @@
 mod commands;
 mod error;
 mod models;
+mod pipelines;
+mod result_downloads;
 mod ssh;
 mod templates;
 
-use commands::{fastq, generator, local_r, project_manifest, slurm, ssh as ssh_cmd, upload};
+use commands::{environment, fastq, generator, local_r, project_check, project_manifest, slurm, ssh as ssh_cmd, upload};
 
 pub fn run() {
     tauri::Builder::default()
@@ -21,15 +23,23 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .invoke_handler(tauri::generate_handler![
             fastq::scan_fastq,
+            fastq::validate_reference_annotation,
             ssh_cmd::list_ssh_aliases,
             ssh_cmd::test_ssh_connection,
-            ssh_cmd::remote_working_dir,
-            ssh_cmd::ensure_hpc_workspace,
+            environment::inspect_environment,
+            environment::check_shared_environment,
+            environment::prepare_environment,
+            environment::tail_preparation_log,
+            environment::tail_verification_log,
             generator::generate_project,
             project_manifest::save_project_manifest,
             project_manifest::load_project_manifest,
+            project_check::check_project,
+            project_check::apply_project_fixes,
             upload::start_upload,
             upload::download_results,
+            upload::sync_lightweight_results,
+            upload::sync_run_file_to_local,
             local_r::run_local_r,
             slurm::submit_job,
             slurm::cancel_job,

@@ -4,25 +4,28 @@
 import type {
   Project, FastqScanResult, SshAlias, SshConnectionStatus, SubmitResult, PipelineId,
   ProjectLifecycle, RunStage, ProjectRecord, RunAttempt, RunAttemptLifecycle,
-  RuntimeResources
+  RuntimeResources, PipelineEnvironment, SharedEnvironmentStatus, NotificationMode
 } from '$lib/types';
 import { getPipeline } from '$lib/pipelines';
 import { defaultRnaseqSettings } from '$lib/pipelines/rnaseq';
 import { defaultCutAndRunSettings } from '$lib/pipelines/cutandrun';
 import { slugify } from '$lib/utils';
 import { saveProjectManifest } from '$lib/tauri/api';
+import { DEFAULT_PROJECT_NAME, migrateLegacyProjectNames } from '$lib/domain/projectWorkflow.js';
 
 function emptyProject(pipeline: PipelineId = 'rnaseq'): Project {
   const def = getPipeline(pipeline);
   return {
-    name: '',
+    name: DEFAULT_PROJECT_NAME,
     pipeline,
     localFastqFolder: '',
-    hpcProjectName: '',
+    hpcProjectName: DEFAULT_PROJECT_NAME,
     reference: '',
     annotation: '',
     annotationType: 'gtf',
     email: null,
+    notificationMode: 'action_and_complete',
+    notificationEmailAuto: true,
     pipelineVersion: def.defaultVersion,
     settings: pipeline === 'rnaseq'
       ? { pipeline: 'rnaseq', rnaseq: { ...defaultRnaseqSettings } }
@@ -33,8 +36,8 @@ function emptyProject(pipeline: PipelineId = 'rnaseq'): Project {
 }
 
 const defaultStages = (): RunStage[] => [
-  { id: 'smoke', state: 'pending', reportPath: 'reports/smoke_test_report.md' },
-  { id: 'one_sample', state: 'pending', reportPath: 'reports/one_sample_validation_report.md' },
+  { id: 'check', state: 'pending', reportPath: 'reports/project_check.json' },
+  { id: 'pilot', state: 'pending', reportPath: 'reports/pilot_validation_report.md' },
   { id: 'full', state: 'pending', reportPath: 'results/' },
   { id: 'report', state: 'pending', reportPath: 'reports/project_summary.html' }
 ];
@@ -43,7 +46,10 @@ const defaultResources = (): RuntimeResources => ({
   cpus: 1,
   memoryGb: 8,
   timeHours: 72,
-  partition: 'batch'
+  partition: 'batch',
+  maxRetries: 10,
+  concurrentMemoryBudgetGb: 350,
+  processForkCap: 10
 });
 
 function recordId(prefix: 'project' | 'attempt'): string {
@@ -67,29 +73,71 @@ function emptyRecord(pipeline: PipelineId = 'rnaseq'): ProjectRecord {
     updatedAt: now,
     definition: emptyProject(pipeline),
     scan: null,
-    sampleSheetConfirmed: false,
-    referenceConfirmed: false,
-    annotationConfirmed: false,
+    inputValidationConfirmed: null,
     pipelineSettingsConfirmed: null,
     metadataConfirmed: false,
+    hpcDestinationConfirmed: null,
+    hpcWorkspaceParent: '',
     localWorkspaceParent: '~/GingerIsland/projects',
     generatedDir: '',
+    generatedInputSignature: null,
+    generatedPipelineSignature: null,
     remoteProjectDir: '',
     hpcPrepared: false,
+    preparedWorkspace: null,
+    pilotSample: null,
     attempts: []
   };
 }
 
 function normalizeRecord(record: ProjectRecord): ProjectRecord {
+  const definition = {
+    ...record.definition,
+    notificationMode: (record.definition.notificationMode ?? 'action_and_complete') as NotificationMode,
+    notificationEmailAuto: record.definition.notificationEmailAuto ?? !record.definition.email,
+    sampleSheet: record.definition.sampleSheet ?? []
+  };
+  const names = migrateLegacyProjectNames(definition);
+  definition.name = names.name;
+  definition.hpcProjectName = names.hpcProjectName;
+  const normalizeStages = (stages: RunStage[] | undefined) => {
+    const migrated = (stages ?? defaultStages()).map((stage) => ({
+      ...stage,
+      id: stage.id === ('smoke' as RunStage['id']) ? 'check'
+        : stage.id === ('one_sample' as RunStage['id']) ? 'pilot'
+        : stage.id
+    })) as RunStage[];
+    return defaultStages().map((fallback) => migrated.find((stage) => stage.id === fallback.id) ?? fallback);
+  };
   return {
     ...record,
-    definition: { ...record.definition, sampleSheet: record.definition.sampleSheet ?? [] },
+    definition,
     localWorkspaceParent: localWorkspaceParent(record.localWorkspaceParent),
-    referenceConfirmed: record.referenceConfirmed ?? false,
-    annotationConfirmed: record.annotationConfirmed ?? false,
+    inputValidationConfirmed: record.inputValidationConfirmed ?? null,
     pipelineSettingsConfirmed: record.pipelineSettingsConfirmed ?? null,
-    attempts: record.attempts ?? []
+    hpcDestinationConfirmed: typeof record.hpcDestinationConfirmed === 'object' ? record.hpcDestinationConfirmed : null,
+    hpcWorkspaceParent: record.hpcWorkspaceParent ?? '',
+    preparedWorkspace: record.preparedWorkspace ?? null,
+    generatedInputSignature: record.generatedInputSignature ?? null,
+    generatedPipelineSignature: record.generatedPipelineSignature ?? null,
+    pilotSample: record.pilotSample ?? null,
+    attempts: (record.attempts ?? []).map((attempt) => ({
+      ...attempt,
+      resources: { ...defaultResources(), ...attempt.resources },
+      stages: normalizeStages(attempt.stages),
+      executions: (attempt.executions ?? []).map((execution) => ({
+        ...execution,
+        stage: execution.stage === ('smoke' as RunStage['id']) ? 'check'
+          : execution.stage === ('one_sample' as RunStage['id']) ? 'pilot'
+          : execution.stage
+      })),
+      changes: attempt.changes ?? []
+    }))
   };
+}
+
+function normalizeEnvironment(environment: PipelineEnvironment): PipelineEnvironment {
+  return { ...environment, verifiedAt: environment.verifiedAt ?? null };
 }
 
 function newAttempt(number: number, mode: 'run' | 'resume' = 'run'): RunAttempt {
@@ -103,7 +151,9 @@ function newAttempt(number: number, mode: 'run' | 'resume' = 'run'): RunAttempt 
     resources: defaultResources(),
     startedAt: null,
     finishedAt: null,
-    failureMessage: null
+    failureMessage: null,
+    executions: []
+    ,changes: []
   };
 }
 
@@ -112,9 +162,11 @@ class AppState {
   activeProjectId = $state<string>('');
   aliases = $state<SshAlias[]>([]);
   selectedAlias = $state<string | null>(null);
-  phoenixUserId = $state('a1234567');
   connection = $state<SshConnectionStatus | null>(null);
-  hpcWorkspaceDir = $state<string>('');
+  sharedEnvironments = $state<SharedEnvironmentStatus[]>([]);
+  environments = $state<PipelineEnvironment[]>([]);
+  saveError = $state<string | null>(null);
+  private manifestSaveQueue: Promise<void> = Promise.resolve();
 
   constructor() {
     this.activeProjectId = this.projects[0].id;
@@ -126,11 +178,9 @@ class AppState {
         this.activeProjectId = saved.activeProjectId && saved.projects.some((p: ProjectRecord) => p.id === saved.activeProjectId)
           ? saved.activeProjectId
           : saved.projects[0].id;
-        if (saved.hpcWorkspaceDir && saved.hpcWorkspaceDir !== '/hpcfs/users/a1659073/GingerIsland/projects') {
-          this.hpcWorkspaceDir = saved.hpcWorkspaceDir;
-        }
         if (saved.selectedAlias) this.selectedAlias = saved.selectedAlias;
-        if (saved.phoenixUserId && saved.phoenixUserId !== 'a1659073') this.phoenixUserId = saved.phoenixUserId;
+        this.sharedEnvironments = saved.sharedEnvironments ?? [];
+        this.environments = (saved.environments ?? []).map(normalizeEnvironment);
         return;
       }
 
@@ -155,9 +205,6 @@ class AppState {
         }
         this.projects = [record];
         this.activeProjectId = record.id;
-        if (legacy.hpcWorkspaceDir && legacy.hpcWorkspaceDir !== '/hpcfs/users/a1659073/GingerIsland/projects') {
-          this.hpcWorkspaceDir = legacy.hpcWorkspaceDir;
-        }
         this.save();
       }
     } catch { /* ignore a stale local record and start a clean draft */ }
@@ -218,20 +265,35 @@ class AppState {
 
   save() {
     if (typeof localStorage === 'undefined') return;
-    localStorage.setItem('ginger-island.projects.v2', JSON.stringify({
-      projects: this.projects,
-      activeProjectId: this.activeProjectId,
-      hpcWorkspaceDir: this.hpcWorkspaceDir,
-      selectedAlias: this.selectedAlias
-      ,phoenixUserId: this.phoenixUserId
-    }));
+    try {
+      localStorage.setItem('ginger-island.projects.v2', JSON.stringify({
+        projects: this.projects,
+        activeProjectId: this.activeProjectId,
+        selectedAlias: this.selectedAlias
+        ,sharedEnvironments: this.sharedEnvironments
+        ,environments: this.environments
+      }));
+      this.saveError = null;
+    } catch (cause) {
+      this.saveError = `Could not save this project locally: ${String(cause)}`;
+    }
     if (this.activeProject.generatedDir) {
-      void saveProjectManifest(this.activeProject.generatedDir, serializableCopy(this.activeProject));
+      const dir = this.activeProject.generatedDir;
+      const snapshot = serializableCopy(this.activeProject);
+      this.manifestSaveQueue = this.manifestSaveQueue
+        .catch(() => undefined)
+        .then(() => saveProjectManifest(dir, snapshot))
+        .then(() => { this.saveError = null; })
+        .catch((cause) => { this.saveError = `Could not update the project manifest: ${String(cause)}`; });
     }
   }
 
   createProject(pipeline: PipelineId = 'rnaseq') {
     const record = emptyRecord(pipeline);
+    if (this.connection?.ok) {
+      record.hpcWorkspaceParent = this.connection.hpcWorkspaceDir ?? '';
+      if (this.connection.userId) record.definition.email = `${this.connection.userId}@adelaide.edu.au`;
+    }
     this.projects.push(record);
     this.activeProjectId = record.id;
     this.save();
@@ -265,14 +327,17 @@ class AppState {
     copy.definition.name = source.definition.name ? `${source.definition.name} v2` : '';
     copy.definition.hpcProjectName = source.definition.hpcProjectName ? `${source.definition.hpcProjectName}-r02` : '';
     copy.generatedDir = '';
+    copy.generatedInputSignature = null;
+    copy.generatedPipelineSignature = null;
     copy.remoteProjectDir = '';
     copy.hpcPrepared = false;
+    copy.preparedWorkspace = null;
+    copy.pilotSample = null;
     copy.attempts = [];
-    copy.sampleSheetConfirmed = false;
-    copy.referenceConfirmed = false;
-    copy.annotationConfirmed = false;
+    copy.inputValidationConfirmed = null;
     copy.pipelineSettingsConfirmed = null;
     copy.metadataConfirmed = false;
+    copy.hpcDestinationConfirmed = null;
     this.projects.push(copy);
     this.activeProjectId = copy.id;
     this.save();
@@ -291,7 +356,15 @@ class AppState {
   }
 
   startRunAttempt() {
-    return this.ensureAttempt('run');
+    const previous = this.latestAttempt;
+    if (!previous || previous.lifecycle === 'ready') return this.ensureAttempt('run');
+    if (['queued', 'running', 'stopping'].includes(previous.lifecycle)) return previous;
+    const attempt = newAttempt(this.activeProject.attempts.length + 1, 'run');
+    attempt.resources = { ...previous.resources };
+    attempt.stages = serializableCopy(previous.stages);
+    this.activeProject.attempts.push(attempt);
+    this.save();
+    return attempt;
   }
 
   get canResume(): boolean {
@@ -307,29 +380,37 @@ class AppState {
       hpcProjectName: keep.hpcProjectName,
       reference: keep.reference,
       annotation: keep.annotation,
-      email: keep.email
-      ,sampleSheet: keep.sampleSheet
-      ,sampleMetadata: keep.sampleMetadata
+      email: keep.email,
+      notificationMode: keep.notificationMode,
+      notificationEmailAuto: keep.notificationEmailAuto
+      ,sampleSheet: []
+      ,sampleMetadata: []
     };
+    this.scan = null;
+    this.activeProject.inputValidationConfirmed = null;
     this.activeProject.pipelineSettingsConfirmed = null;
+    this.activeProject.metadataConfirmed = false;
+    this.activeProject.hpcPrepared = false;
+    this.activeProject.preparedWorkspace = null;
     this.save();
   }
 
-  /** Full remote project directory: <base>/<slug>.
-   *  base = hpcProjectsRoot when it is an absolute path (starts with "/"),
-   *  otherwise the SSH-detected working dir + "/" + hpcProjectsRoot. */
+  applyDetectedAccount(userId: string | null) {
+    if (!userId) return;
+    if (!this.project.email || this.project.notificationEmailAuto) {
+      this.project.email = `${userId}@adelaide.edu.au`;
+      this.project.notificationEmailAuto = true;
+    }
+    this.save();
+  }
+
+  /** Full remote project directory based only on the authenticated SSH identity. */
   computeRemoteDir(): string {
     const slug = this.project.hpcProjectName || slugify(this.project.name);
-    if (this.hpcWorkspaceDir) return `${this.hpcWorkspaceDir.replace(/\/$/, '')}/${slug}`;
-    const root = getPipeline(this.project.pipeline).hpcProjectsRoot.replace('{user}', this.phoenixUserId);
-    let base: string;
-    if (root.startsWith('/')) {
-      base = root.replace(/\/$/, '');
-    } else {
-      if (!this.connection?.remoteWorkingDir) return '';
-      base = `${this.connection.remoteWorkingDir.replace(/\/$/, '')}/${root}`;
-    }
-    return `${base}/${slug}`;
+    const base = this.connection?.ok
+      ? this.activeProject.hpcWorkspaceParent || this.connection.hpcWorkspaceDir
+      : null;
+    return base && slug ? `${base.replace(/\/$/, '')}/${slug}` : '';
   }
 
   get canGenerate(): boolean {
@@ -347,6 +428,32 @@ class AppState {
 
   get canUpload(): boolean {
     return Boolean(this.generatedDir && this.selectedAlias && this.connection?.ok);
+  }
+
+  environment(userId = this.connection?.userId, pipeline = this.project.pipeline, version = this.project.pipelineVersion) {
+    if (!userId) return null;
+    const key = `${userId}:${pipeline}:${version}`;
+    return this.environments.find((item) => item.key === key) ?? null;
+  }
+
+  sharedEnvironment(userId = this.connection?.userId) {
+    if (!userId) return null;
+    return this.sharedEnvironments.find((item) => item.key === userId) ?? null;
+  }
+
+  setSharedEnvironment(environment: SharedEnvironmentStatus) {
+    const index = this.sharedEnvironments.findIndex((item) => item.key === environment.key);
+    if (index >= 0) this.sharedEnvironments[index] = environment;
+    else this.sharedEnvironments.push(environment);
+    this.save();
+  }
+
+  setEnvironment(environment: PipelineEnvironment) {
+    environment = normalizeEnvironment(environment);
+    const index = this.environments.findIndex((item) => item.key === environment.key);
+    if (index >= 0) this.environments[index] = environment;
+    else this.environments.push(environment);
+    this.save();
   }
 
   reset() {

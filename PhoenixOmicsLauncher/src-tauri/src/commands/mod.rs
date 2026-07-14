@@ -1,7 +1,9 @@
+pub mod environment;
 pub mod fastq;
 pub mod generator;
 pub mod local_r;
 pub mod project_manifest;
+pub mod project_check;
 pub mod slurm;
 pub mod ssh;
 pub mod upload;
