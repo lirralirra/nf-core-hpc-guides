@@ -6,7 +6,7 @@ export const cutandrunDefinition: PipelineDefinition = {
   repo: 'nf-core/cutandrun',
   label: 'CUT&RUN',
   shortLabel: 'CUT&RUN',
-  description: 'CUT&RUN / CUT&Tag peak calling with spike-in normalisation and IgG controls.',
+  description: 'CUT&RUN / CUT&Tag peak calling with configurable duplicate handling and IgG controls.',
   defaultVersion: '3.2.2',
   hpcProjectsRoot: '/hpcfs/users/{user}/GingerIsland/projects',
   icon: 'Activity',
@@ -15,7 +15,8 @@ export const cutandrunDefinition: PipelineDefinition = {
 
 export const defaultCutAndRunSettings: CutAndRunSettings = {
   peakCaller: 'seacr',
-  normalisationMode: 'Spikein',
+  normalisationMode: 'CPM',
+  deduplicateTargets: false,
   useControl: true,
   blacklist: null,
   effectiveGenomeSize: null,
@@ -29,9 +30,9 @@ export const cutandrunOptions = {
     { value: 'seacr,macs2', label: 'SEACR + MACS2' }
   ],
   normalisationMode: [
-    { value: 'Spikein', label: 'Spike-in (recommended)' },
+    { value: 'CPM', label: 'CPM (no spike-in)' },
+    { value: 'Spikein', label: 'Spike-in' },
     { value: 'RPKM', label: 'RPKM' },
-    { value: 'CPM', label: 'CPM' },
     { value: 'BPM', label: 'BPM' },
     { value: 'None', label: 'None' }
   ]

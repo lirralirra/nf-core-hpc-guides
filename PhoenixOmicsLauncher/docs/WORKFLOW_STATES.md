@@ -7,8 +7,8 @@
 | State | 含义 | 允许的主要动作 |
 | --- | --- | --- |
 | Draft | 项目资料尚未完成 | 编辑 Setup，连接或跳过 SSH |
-| Inputs ready | 输入已扫描、验证并确认 | Configure pipeline；修改输入会退回待验证 |
-| Configured | Pipeline settings 与 destination 已确认 | 创建 Local project |
+| Setup ready | 已确认 pipeline settings | 进入 Inputs validation |
+| Inputs ready | 输入已扫描、验证并确认，且第一页的 pipeline settings 仍有效 | 进入 Create project |
 | Local created | 完整 Local project 文件已生成 | 查看 Run files；连接 SSH；Upload to HPC |
 | HPC ready | Project 已同步到 `/hpcfs` 并可远程访问 | Check project、Pilot、Full run |
 | Running | 一个远程 attempt 正在运行 | 查看日志、Stop；禁止并行启动冲突任务 |
@@ -33,7 +33,7 @@
 ### Run
 
 - 需要 SSH 和可访问的 HPC project directory。
-- Environment 是按用户、pipeline、固定版本复用的执行条件：未 Ready 时仍可进入 Setup、Inputs、Configure、Create、Upload 和 Run 页面；只有远程 job 不能实际执行。
+- Environment 是按用户、pipeline、固定版本复用的执行条件：未 Ready 时仍可进入 Setup、Inputs、Create、Upload 和 Run 页面；只有远程 job 不能实际执行。
 - Check project 与 Pilot run 均可选。
 - 用户可以直接启动 Full run；未运行的检查显示 `Not run` 或 `Skipped`，但不阻塞。
 - Full run 可直接启动，但界面应保留可选检查状态。
@@ -42,15 +42,13 @@
 
 - UI 只有一个当前 Phoenix user 的 `HPC environment`；它原子检查所有受支持 pipeline 所需的固定 Nextflow modules、Apptainer 与 nf-core tools，并展示检测到的版本。
 - 共享环境使用 `Check environment -> Checking environment -> Environment ready/Action required`；container images 不属于该状态，而属于按 pipeline/version 隔离的 bundle preparation。
-- 每个 bundle 使用 `Prepare & verify pipeline -> Preparing pipeline -> Verifying pipeline -> Pipeline ready/Action required`，不同版本互不覆盖，也不自动升级。
+- 每个 bundle 使用 `Prepare pipeline -> Preparing pipeline -> Pipeline ready/Action required`，不同版本互不覆盖，也不自动升级。
 - Prepare coordinator 被中断或 PID 陈旧时必须结束 `Preparing` 状态并显示可查看的 preparation log；再次 Prepare 复用共享 image cache，不删除已完成的 cache 文件。
-- Verify coordinator 状态必须与真实 `squeue`/`sacct` job 状态核对；coordinator 或 job 已结束时不得永久显示 Verifying。
-- 准备完成后自动提交 verification；只有 verification 成功才显示 `Pipeline ready`。旧版本 App 已经准备好的 legacy bundle 不因新增字段而失效。
-- Verify 使用 nf-core test profile，不使用 project sample，也不创建 project attempt。
-- Verification、Pilot、Full、Resume 和 Restart 提交到 SLURM 后一律以 `NXF_OFFLINE=true` 和 `-offline` 运行；Prepare pipeline 只在登录节点使用官方 `nf-core pipelines download` 创建固定版本的 workflow/config/image cache。
-- Verification 从不下载或自动修复依赖；发现缺少 workflow 或 image cache 时进入 Action required，并要求重新执行 Prepare & verify pipeline。
+- Prepare 完成时检查固定 workflow path、`nextflow.config` 与共享 image cache，且使用离线 preview 验证解析；这足以显示 `Pipeline ready`。nf-core test profile 依赖网络 URL，不能在离线 SLURM verification 中运行。
+- Pilot、Full、Resume 和 Restart 提交到 SLURM 后一律以 `NXF_OFFLINE=true` 和 `-offline` 运行；Prepare pipeline 只在登录节点使用官方 `nf-core pipelines download` 创建固定版本的 workflow/config/image cache。
+- Prepare 不自动修复依赖；发现缺少 workflow 或 image cache 时进入 Action required，并要求重新执行 Prepare pipeline。
 - 未知、quota/space 和权限错误直接进入 Action required。
-- Environment 未 Ready 或未 Verified 均不阻塞 Local create 或 Upload；只有 Ready 是提交 project remote job 的必要条件。
+- Environment 未 Ready 不阻塞 Local create 或 Upload；只有 Pipeline ready 是提交 project remote job 的必要条件。
 - Pilot 保留为 Optional；未运行 Pilot 不阻塞 Full run。
 
 ## Confirmation Invalidation Matrix
@@ -61,7 +59,7 @@
 | FASTQ/input folder | scan、samplesheet、file validation、input confirmation |
 | Reference or annotation | file validation、input confirmation |
 | Samplesheet row/name/pairing | input confirmation |
-| Spike-in mode/file | CUT&RUN pipeline confirmation；no spike-in 不要求文件 |
+| Spike-in mode/file, duplicate handling, MACS2 genome size | CUT&RUN pipeline confirmation；no spike-in 不要求文件；MACS2 genome size 由 reference FASTA 重新计算 |
 | Pipeline setting | pipeline confirmation |
 | SSH user ID/alias | connection-dependent destination confirmation |
 | HPC parent folder | destination confirmation |

@@ -30,7 +30,7 @@
 
 - 官方文档：https://nf-co.re/docs/nf-core-tools/cli/pipelines/download
 - 用途：当登录节点也无法联网或需要向隔离环境交付依赖时，使用 `nf-core pipelines download` 获取固定 pipeline code、institutional configs 和可选 Apptainer/Singularity images。
-- App 含义：这是当前 `Prepare pipeline` 的主要下载方式；workflow/config 按 pipeline/version 固定保存，Apptainer images 存入用户共享 cache，计算节点不直接联网下载依赖。
+- App 含义：这是当前 `Prepare pipeline` 的主要下载方式；workflow/config 按 pipeline/version 固定保存，Apptainer images 存入用户共享 cache。App 还从固定 workflow 记录并核验 required-image manifest，计算节点不直接联网下载依赖。
 - nf-core/tools 4.x 的未压缩输出可能把 workflow 放在版本命名子目录（例如 `3_26_0/`），而不是旧文档示例中的 `workflow/`。App 必须检测包含 `main.nf` 的实际目录，将路径记录到 bundle 的 `workflow.path`，并让 Prepare、Verify、Pilot、Full 与 Resume 全部读取它；不得重排 nf-core 输出或把示例目录名硬编码为下载成功条件。
 
 ## RNA-seq 参考三部分
@@ -106,11 +106,13 @@
 
 - 实验为 barley CUT&Tag，使用 nf-core/cutandrun `3.2.2`。
 - 4 个 samples，包含 GFPB replicates、PCB 和 NCB IgG control。
-- 使用 MorexV3 FASTA/GTF、E. coli spike-in、CPM、SEACR + MACS2。
+- 使用 MorexV3 FASTA/GTF、CPM、SEACR + MACS2；项目目录包含 E. coli spike-in FASTA，但该完成 run 的 normalisation 是 CPM，不能据此把 spike-in 设为 App 默认或必填项。
 - Nextflow `25.04.3`；pipeline report 记录 2026-06-28 成功完成。
 - 真实配置证明 barley 需要 CSI indexes、Bowtie2 大基因组资源限制，以及对 `FRAG_LEN_HIST` 等版本特定问题的处理。
 - Pipeline report 中的 `/scratchdata1` launch path 是已确认的错误路径用法，不得转换成 App setting、default、bind mount 或建议。
 - 项目还包含 negative-control audit、fragment-length、peak calling 和 corrected downstream analyses；这些不应被误当成所有 CUT&RUN 项目的默认步骤。
+- nf-core/cutandrun 3.2.2 默认只 deduplicate controls。完成项目的 high-duplication correction 对 treatment 与 NCB control 一致 deduplicate；这支持 App 把 `dedup_target_reads` 作为明确可选项，而不是全局默认。
+- MorexV3 FASTA total length used by the corrected MACS2 analysis is `4,225,577,519`; App derives this `macs_gsize` from the selected reference FASTA for each custom genome instead of hardcoding barley data.
 
 重点文件：
 

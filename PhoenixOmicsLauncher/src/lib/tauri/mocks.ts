@@ -67,10 +67,6 @@ export function mockEnvironment(userId: string, pipeline: PipelineId, version: s
     environmentDir: `/hpcfs/users/${userId}/GingerIsland/environment/bundles/${pipeline}/${version}`,
     message: state === 'ready' ? 'Pipeline ready' : state === 'preparing' ? 'Preparing offline pipeline on Phoenix' : 'Pipeline not prepared',
     jobId: preparing ? '4812550' : null,
-    verificationState: state === 'ready' ? 'verified' : state === 'preparing' ? 'queued' : 'not_run',
-    verificationMessage: state === 'ready' ? 'Pipeline verified offline' : state === 'preparing' ? 'Verification will start after preparation' : 'Pipeline not prepared',
-    verificationJobId: null,
-    verifiedAt: state === 'ready' ? new Date().toISOString() : null,
     components: [
       { id: 'runtime', label: 'Runtime modules', state: ready ? 'ready' : preparing ? 'checking' : 'unknown', message: ready ? `Python, ${pipeline === 'cutandrun' ? 'Nextflow/25.04.3' : 'Nextflow/25.10.2'} and Apptainer available` : preparing ? 'Checking Python, Nextflow and Apptainer' : 'Not checked' },
       { id: 'pipeline', label: 'Pinned pipeline', state: ready ? 'ready' : preparing ? 'downloading' : 'unknown', message: ready ? `nf-core/${pipeline} ${version} offline workflow and configs ready` : preparing ? `Downloading nf-core/${pipeline} ${version} workflow and configs` : 'Offline workflow bundle not prepared' },
@@ -129,7 +125,12 @@ export function mockStageScript(stage: RunStageId): StageScript {
     check: `#!/usr/bin/env bash
 # Read-only project check preview. This does not run a test workflow.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+if [[ -n "\${SLURM_SUBMIT_DIR:-}" ]]; then
+  PROJECT_DIR="$SLURM_SUBMIT_DIR"
+else
+  PROJECT_DIR="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+fi
+cd "$PROJECT_DIR"
 test -f configs/params.yaml
 test -f nextflow.config
 test -f input/samplesheet.csv
@@ -143,7 +144,12 @@ test -d work || printf '%s\n' 'work directory is missing; Apply fixes & recheck 
 #SBATCH -p batch
 
 set -euo pipefail
-cd "$(dirname "$0")/.."
+if [[ -n "\${SLURM_SUBMIT_DIR:-}" ]]; then
+  PROJECT_DIR="$SLURM_SUBMIT_DIR"
+else
+  PROJECT_DIR="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+fi
+cd "$PROJECT_DIR"
 
 # Change these only when the run is stopped.
 SAMPLE_MODE="\${SAMPLE_MODE:-largest}"
@@ -169,7 +175,12 @@ nextflow run "$PIPELINE_WORKFLOW" \\
 #SBATCH -p batch
 
 set -euo pipefail
-cd "$(dirname "$0")"
+if [[ -n "\${SLURM_SUBMIT_DIR:-}" ]]; then
+  PROJECT_DIR="$SLURM_SUBMIT_DIR"
+else
+  PROJECT_DIR="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
+fi
+cd "$PROJECT_DIR"
 
 # SLURM resources can be adjusted before resuming.
 bash run.sh "$@"

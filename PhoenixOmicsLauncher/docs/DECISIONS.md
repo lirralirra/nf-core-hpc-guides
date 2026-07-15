@@ -36,6 +36,15 @@
 - **Status:** Accepted
 - CUT&RUN 选择 no spike-in 时不要求本地 spike-in FASTA。
 
+### D-040 - CUT&RUN duplication、normalisation 与 MACS2 genome size
+
+- **Status:** Accepted
+- CUT&RUN default normalisation is CPM; spike-in is required only when explicitly selected.
+- Target reads remain `controls only` by default, matching nf-core/cutandrun 3.2.2. `targets + controls` is an explicit scientific choice that writes `dedup_target_reads: true`.
+- The Results Project report labels the retained paired-end quantity `deduplicated fragments`, never generic `unique reads`.
+- For custom genomes with MACS2, Ginger Island calculates `macs_gsize` from the validated uncompressed FASTA. This is shown as `MACS2 genome size` and is an assembly-length estimate, not a user-supplied mappability claim.
+- Pipeline settings now live directly below Choose analysis in Project setup; the flow rail therefore has Setup, Inputs, Create project, Run, and Results rather than a duplicate Configure page.
+
 ### D-006 - Destination confirmation 必须依赖当前值
 
 - **Status:** Accepted
@@ -154,7 +163,7 @@
 ### D-022 - Environment 只限制远程执行
 
 - **Status:** Accepted
-- Environment Ready 不是项目创建或上传的前置条件。项目名称可进入 Inputs；Inputs、Configure、Local create 与 Upload 均不依赖 Environment 状态。
+- Environment Ready 不是项目创建或上传的前置条件。已确认 pipeline settings 后可进入 Inputs；Inputs、Local create 与 Upload 均不依赖 Environment 状态。
 - 未 Ready 时，Run 页面仍可打开，但 Pilot/Full run 不提交 job，也不自动开始 Prepare；用户通过全局 band 进入 Prerequisites 主动准备。
 - Environment 路径在 Prerequisites 中完整显示并自然换行，不使用省略号隐藏末尾目录。
 
@@ -240,7 +249,7 @@
 ### D-032 - 流程导航可查看，执行动作按状态限制
 
 - **Status:** Accepted
-- 左侧 ProjectFlowRail 的 Setup、Inputs、Configure、Run 和 Results 始终可以进入查看；流程状态不禁用导航。
+- 左侧 ProjectFlowRail 的 Setup、Inputs、Create project、Run 和 Results 始终可以进入查看；流程状态不禁用导航。
 - 未上传时 Run 显示上传前置状态但不能提交；未完成运行时 Results 仍展示 Pipeline results、Local download 与 Project report 的固定结构，未满足条件的动作保持禁用。
 - `Pipeline results` 是 Phoenix 上的 nf-core 输出和 MultiQC；`Project report` 是将结果下载到 Local 后由项目 R 脚本生成的简洁摘要，两者不得混为同一个报告。
 
@@ -305,3 +314,58 @@
 - A successful offline verification is recorded once per Phoenix user, pipeline and pinned version, with the remote verification timestamp.
 - Later projects and later runs using that same key reuse the verified bundle without an automatic environment check or a repeated verification step. Prerequisites remains the single place for an explicit manual refresh.
 - A version change creates a separate bundle identity. It is not implicitly verified; the user may choose `Prepare & verify pipeline` for that version.
+
+### D-041 - Offline preparation is the reusable readiness boundary
+
+- **Status:** Accepted; supersedes the verification parts of D-024, D-037 and D-039.
+- Phoenix must remain offline on compute nodes. nf-core CUT&RUN's generic `test` profile declares GitHub URL inputs, so submitting it as a supposedly offline verification job produces a false failure even when the downloaded bundle and image cache are valid.
+- The reusable lifecycle is `Prepare pipeline` -> `Preparing pipeline` -> `Pipeline ready`. Preparation downloads the fixed bundle/config/images on the login node, verifies the confined workflow path and image cache, and runs only `nextflow -offline -preview`; it never starts a generic SLURM test run.
+- Real input, container execution and resource validation are project-specific and occur in `Check project` or optional `Pilot run`. A ready bundle is immediately eligible for Pilot/Full run; obsolete verification markers and logs are ignored.
+
+### D-043 - Required-image manifest defines offline pipeline readiness
+
+- **Status:** Accepted
+- An arbitrary non-empty shared Apptainer cache is not evidence that a pipeline can run offline. `Prepare pipeline` first uses the official nf-core download flow, then records container declarations from the pinned workflow in a bundle-specific required-image manifest and validates every corresponding cache image on the login node.
+- A bundle is `Pipeline ready` only when its workflow, manifest, and every manifest image are present. Legacy bundles without a manifest return to `Prepare pipeline` and are safely re-prepared using the shared cache; the App does not delete shared images.
+- This decision follows the observed CUT&RUN failure where `python:3.8.3` was absent from an otherwise non-empty cache and a compute node attempted to reach `quay.io`. It supersedes the generic “any cached image means ready” behavior.
+
+### D-044 - CUT&RUN large-genome indexes use CSI
+
+- The successful barley CUT&Tag project proves that `nf-core/cutandrun` 3.2.2 requires `tabix -C` for its generated annotation BED and `samtools index -c` for large chromosomes that exceed TBI's 512 Mb coordinate limit.
+- Ginger Island emits those two process-specific overrides only for CUT&RUN, plus the proven reporting-only `FRAG_LEN_HIST` tolerance. This is a runtime compatibility rule, not a user-selected biological parameter.
+
+### D-042 - Generated Slurm scripts resolve the submit directory
+
+- **Status:** Accepted
+- Slurm stages batch scripts in its own spool directory, so generated `submit.sbatch`, `run.sh`, and `scripts/pilot_run.sh` must use `SLURM_SUBMIT_DIR` when available. They retain a `BASH_SOURCE`-based fallback for direct local execution.
+- Generated scripts are regression-tested with `bash -n`; template tests must validate syntax, not only look for expected text.
+- CUT&RUN pilot clears the control column with a quoted CSV line rewrite before the one-sample run. The full run retains the confirmed control design.
+
+### D-045 - Long Phoenix tasks must not outlive Nextflow status collection
+
+- **Status:** Accepted
+- Phoenix may keep a valid SLURM task in `RUNNING` for longer than one hour. A generated `exitReadTimeout = '60 min'` caused Nextflow to label a still-running CUT&RUN Bowtie2 alignment as an unknown external termination.
+- Generated configurations set `exitReadTimeout = '168 h'`, matching the App's enforced maximum task walltime. This preserves a real long task until Slurm supplies its terminal state instead of fabricating a failure.
+- This is an executor-lifecycle rule. It applies to both supported pipelines and does not change biological settings, resource requests, retry limits, or the user's project files outside the confirmed run folder.
+
+### D-046 - Required-image manifests are versioned and include bare nf-core image names
+
+- **Status:** Accepted
+- nf-core modules may declare a container as a bare, version-tagged image name such as `nf-core/ubuntu:20.04`. With Phoenix's configured Apptainer registry this resolves to `docker://quay.io/nf-core/ubuntu:20.04`; it is as required for offline execution as an explicitly prefixed `quay.io/...` image. Matching requires the tag so workflow-relative include paths cannot be mistaken for containers.
+- Preparation discovers both explicit registry references and quoted bare image names across the downloaded workflow/config source, normalises them to the Phoenix Apptainer cache names, and validates every image before declaring the bundle ready.
+- The manifest schema is versioned. A discovery-rule change deliberately makes old manifests return to `Prepare pipeline`, so an incomplete legacy cache cannot be reused as an offline-ready environment.
+
+### D-047 - CUT&RUN custom-genome projects skip unstable heatmap matrices
+
+- **Status:** Accepted
+- Ginger Island CUT&RUN projects always use a confirmed custom FASTA/GTF rather than an iGenomes genome. In nf-core/cutandrun 3.2.2, the optional deepTools gene matrix can receive an empty BigWig channel for this layout and abort an otherwise valid pipeline.
+- Generated params set `skip_heatmaps: true` and `dt_calc_all_matrix: false`. Alignment, duplicate handling, peak calling, primary QC and MultiQC remain enabled. This follows the completed barley project and prevents a reporting-only failure from blocking core results.
+- This is a runtime/report compatibility default, not a biological setting. Users may revise generated run files after stopping a run if a project deliberately requires those heatmaps.
+
+### D-048 - Create and upload follow complete input validation
+
+- **Status:** Accepted
+- Pipeline settings confirmation stays directly below Choose analysis in Project setup. It is required before proceeding to Inputs validation and is invalidated when the selected pipeline, version, or settings change.
+- The rail has five stages: Project setup, Inputs validation, Create project, Run, and Results. There is no separate Configure pipeline stage.
+- Create project is available only after the complete input set and samplesheet have been verified. Its single stage first creates or updates the Local project, then offers Upload to HPC when SSH and the current destination have been confirmed.
+- Local creation remains independent of SSH and reusable environment readiness. Upload still requires the current SSH identity and destination confirmation; Pilot/Full run additionally require the matching pipeline bundle to be ready.

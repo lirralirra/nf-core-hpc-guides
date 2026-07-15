@@ -6,27 +6,25 @@
 
   const environment = $derived(app.environment());
   const sharedEnvironment = $derived(app.sharedEnvironment());
-  const verificationActive = $derived(['repairing', 'queued', 'running'].includes(environment?.verificationState ?? ''));
   const pipelineReady = $derived(pipelineEnvironmentReady(environment));
   const visible = $derived(Boolean(app.connection?.ok && !pipelineReady));
   const environmentState = $derived(environment?.state ?? 'unknown');
   const sharedState = $derived(sharedEnvironment?.state ?? 'unknown');
   const title = $derived(
     sharedState === 'checking' ? 'Checking environment'
-      : sharedState === 'failed' || environmentState === 'failed' || environment?.verificationState === 'failed' ? 'Action required'
+      : sharedState === 'failed' || environmentState === 'failed' ? 'Action required'
       : sharedState !== 'ready' ? 'Environment not ready'
       : environmentState === 'preparing' ? 'Preparing pipeline'
-      : verificationActive ? 'Verifying pipeline'
       : 'Pipeline not prepared'
   );
-  const requiresAction = $derived(sharedState === 'failed' || environmentState === 'failed' || environment?.verificationState === 'failed');
+  const requiresAction = $derived(sharedState === 'failed' || environmentState === 'failed');
 
 </script>
 
 {#if visible}
   <button class="environment-notice" class:attention={requiresAction} type="button" onclick={() => goto('/settings')}>
     <span class="notice-icon">
-      {#if sharedState === 'checking' || environmentState === 'preparing' || verificationActive}<Loader2 class="h-5 w-5 animate-spin" />
+      {#if sharedState === 'checking' || environmentState === 'preparing'}<Loader2 class="h-5 w-5 animate-spin" />
       {:else if requiresAction}<AlertTriangle class="h-5 w-5" />
       {:else}<ServerCog class="h-5 w-5" />{/if}
     </span>

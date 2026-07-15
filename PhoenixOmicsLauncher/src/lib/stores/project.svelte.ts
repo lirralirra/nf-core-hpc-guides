@@ -97,6 +97,10 @@ function normalizeRecord(record: ProjectRecord): ProjectRecord {
     notificationEmailAuto: record.definition.notificationEmailAuto ?? !record.definition.email,
     sampleSheet: record.definition.sampleSheet ?? []
   };
+  if (definition.settings.pipeline === 'cutandrun') {
+    definition.settings.cutandrun.deduplicateTargets ??= false;
+    definition.settings.cutandrun.normalisationMode ??= 'CPM';
+  }
   const names = migrateLegacyProjectNames(definition);
   definition.name = names.name;
   definition.hpcProjectName = names.hpcProjectName;
@@ -137,7 +141,7 @@ function normalizeRecord(record: ProjectRecord): ProjectRecord {
 }
 
 function normalizeEnvironment(environment: PipelineEnvironment): PipelineEnvironment {
-  return { ...environment, verifiedAt: environment.verifiedAt ?? null };
+  return environment;
 }
 
 function newAttempt(number: number, mode: 'run' | 'resume' = 'run'): RunAttempt {

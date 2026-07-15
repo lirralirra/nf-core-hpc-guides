@@ -1,26 +1,31 @@
 use crate::error::{AppError, AppResult};
 use crate::models::{
-    CancelResult, JobStatus, LogTail, ResultsDownloadOption, ResultsInfo, ResumeReadiness, RuntimeResources, StageScript,
-    SubmitResult,
+    CancelResult, JobStatus, LogTail, ResultsDownloadOption, ResultsInfo, ResumeReadiness,
+    RuntimeResources, StageScript, SubmitJobRequest, SubmitResult,
 };
 use crate::ssh;
 use regex::Regex;
 
 /// Submit the pipeline: `cd <dir> && sbatch submit.sbatch`, returning the Job ID.
 #[tauri::command]
-pub fn submit_job(
-    alias: String,
-    remote_project_dir: String,
-    pipeline: String,
-    stage: String,
-    resume: bool,
-    resources: Option<RuntimeResources>,
-    pilot_sample: Option<String>,
-    notification_mode: String,
-    notification_email: Option<String>,
-) -> AppResult<SubmitResult> {
+pub fn submit_job(request: SubmitJobRequest) -> AppResult<SubmitResult> {
+    let SubmitJobRequest {
+        alias,
+        remote_project_dir,
+        pipeline,
+        stage,
+        resume,
+        resources,
+        pilot_sample,
+        notification_mode,
+        notification_email,
+    } = request;
     let script = match stage.as_str() {
-        "check" => return Err(AppError::Command("Use Check project before submitting a run.".into())),
+        "check" => {
+            return Err(AppError::Command(
+                "Use Check project before submitting a run.".into(),
+            ))
+        }
         "pilot" => "scripts/pilot_run.sh",
         "report" => {
             return Err(AppError::Command(
@@ -36,10 +41,18 @@ pub fn submit_job(
         .transpose()?
         .unwrap_or_default();
     let pilot_arg = if stage == "pilot" {
-        let sample = pilot_sample.as_deref().ok_or_else(|| AppError::Command("select a pilot sample".into()))?;
-        if !safe_sample_id(sample) { return Err(AppError::Command("pilot sample ID contains unsupported characters".into())); }
+        let sample = pilot_sample
+            .as_deref()
+            .ok_or_else(|| AppError::Command("select a pilot sample".into()))?;
+        if !safe_sample_id(sample) {
+            return Err(AppError::Command(
+                "pilot sample ID contains unsupported characters".into(),
+            ));
+        }
         format!(" --export=ALL,SAMPLE_MODE=user,SAMPLE_ID={sample}")
-    } else { String::new() };
+    } else {
+        String::new()
+    };
     let notification_arg = notification_args(&notification_mode, notification_email.as_deref())?;
     let cmd = format!(
         "cd {} && sbatch{}{}{} {}{}",
@@ -75,12 +88,17 @@ fn notification_args(mode: &str, email: Option<&str>) -> AppResult<String> {
         "none" => return Ok(String::new()),
         _ => return Err(AppError::Command("invalid notification preference".into())),
     };
-    let email = email.filter(|value| !value.trim().is_empty())
+    let email = email
+        .filter(|value| !value.trim().is_empty())
         .ok_or_else(|| AppError::Command("notification email is required".into()))?;
     if email.contains(['\n', '\r']) || !email.contains('@') {
         return Err(AppError::Command("invalid notification email".into()));
     }
-    Ok(format!(" --mail-type={} --mail-user={}", mail_type, shell_quote(email)))
+    Ok(format!(
+        " --mail-type={} --mail-user={}",
+        mail_type,
+        shell_quote(email)
+    ))
 }
 
 #[tauri::command]
@@ -281,22 +299,28 @@ pub fn results_info(alias: String, remote_project_dir: String) -> AppResult<Resu
         if fields.len() == 4 && fields[0] == "GI_RESULTS" {
             inventory_by_id.insert(
                 fields[1],
-                (fields[2].parse::<u64>().unwrap_or(0), fields[3].parse::<u64>().unwrap_or(0)),
+                (
+                    fields[2].parse::<u64>().unwrap_or(0),
+                    fields[3].parse::<u64>().unwrap_or(0),
+                ),
             );
         }
     }
-    let download_options = crate::result_downloads::categories().iter().map(|category| {
-        let (file_count, bytes) = inventory_by_id.get(category.id).copied().unwrap_or((0, 0));
-        ResultsDownloadOption {
-            id: category.id.into(),
-            label: category.label.into(),
-            description: category.description.into(),
-            default_selected: category.default_selected,
-            available: file_count > 0,
-            file_count,
-            bytes,
-        }
-    }).collect();
+    let download_options = crate::result_downloads::categories()
+        .iter()
+        .map(|category| {
+            let (file_count, bytes) = inventory_by_id.get(category.id).copied().unwrap_or((0, 0));
+            ResultsDownloadOption {
+                id: category.id.into(),
+                label: category.label.into(),
+                description: category.description.into(),
+                default_selected: category.default_selected,
+                available: file_count > 0,
+                file_count,
+                bytes,
+            }
+        })
+        .collect();
 
     Ok(ResultsInfo {
         remote_output_dir: results_dir,
@@ -326,7 +350,10 @@ fn valid_job_id(job_id: &str) -> bool {
 }
 
 fn safe_sample_id(value: &str) -> bool {
-    !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
+    !value.is_empty()
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
 }
 
 fn resource_args(resources: &RuntimeResources) -> AppResult<String> {
@@ -416,7 +443,8 @@ mod tests {
     #[test]
     fn renders_notification_overrides_for_each_future_submission() {
         assert_eq!(
-            super::notification_args("action_and_complete", Some("a1234567@adelaide.edu.au")).unwrap(),
+            super::notification_args("action_and_complete", Some("a1234567@adelaide.edu.au"))
+                .unwrap(),
             " --mail-type=END,FAIL --mail-user='a1234567@adelaide.edu.au'"
         );
         assert_eq!(super::notification_args("none", None).unwrap(), "");

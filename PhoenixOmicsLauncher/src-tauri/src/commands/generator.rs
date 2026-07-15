@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 /// Generate the local project tree under `<output_dir>/<project_name>`.
 #[tauri::command]
 pub fn generate_project(
-    project: Project,
+    mut project: Project,
     output_dir: String,
 ) -> AppResult<ProjectGenerationResult> {
     if project.pipeline == "cutandrun" && project.annotation_type != "gtf" {
@@ -20,7 +20,10 @@ pub fn generate_project(
     validate_project_fields(&project)?;
     let slug = slugify(&project.name);
     let root = expand_home_dir(&output_dir)?.join(&slug);
-    if root.exists() && fs::read_dir(&root)?.next().is_some() && !root.join("ginger-island.json").is_file() {
+    if root.exists()
+        && fs::read_dir(&root)?.next().is_some()
+        && !root.join("ginger-island.json").is_file()
+    {
         return Err(AppError::msg(format!(
             "Local project folder already contains files: {}. Open that project or choose a different project name.",
             root.display()
@@ -49,6 +52,12 @@ pub fn generate_project(
             file_validation.annotation.message,
             file_validation.compatible.message
         )));
+    }
+    if let PipelineSettings::Cutandrun { cutandrun } = &mut project.settings {
+        if cutandrun.peak_caller.contains("macs2") {
+            let bases = crate::commands::fastq::fasta_assembly_size_path(&project.reference)?;
+            cutandrun.effective_genome_size = Some(bases.to_string());
+        }
     }
     link_project_inputs(&root, &project, &scan)?;
     let samplesheet = build_samplesheet(&project, &scan)?;
@@ -342,12 +351,6 @@ fn link_project_inputs(root: &Path, project: &Project, scan: &FastqScanResult) -
                     AppError::msg("CUT&RUN spike-in normalisation requires a local spike-in FASTA.")
                 })?;
             link_reference_or_annotation(spikein, root.join("input/spikein"))?;
-        } else if let Some(spikein) = cutandrun
-            .spikein_fasta
-            .as_deref()
-            .filter(|path| !path.trim().is_empty())
-        {
-            link_reference_or_annotation(spikein, root.join("input/spikein"))?;
         }
         if let Some(blacklist) = cutandrun
             .blacklist
@@ -414,7 +417,10 @@ fn validate_project_fields(project: &Project) -> AppResult<()> {
         return Err(AppError::msg("Project name is required."));
     }
     pipelines::pinned_pipeline(&project.pipeline, &project.pipeline_version)?;
-    if !matches!(project.notification_mode.as_str(), "action_and_complete" | "action_only" | "complete_only" | "none") {
+    if !matches!(
+        project.notification_mode.as_str(),
+        "action_and_complete" | "action_only" | "complete_only" | "none"
+    ) {
         return Err(AppError::msg("Notification preference is not valid."));
     }
     if let Some(email) = project
@@ -436,8 +442,15 @@ fn validate_project_fields(project: &Project) -> AppResult<()> {
             return Err(AppError::msg("Notification email is not valid."));
         }
     }
-    if project.notification_mode != "none" && project.email.as_deref().map_or(true, |value| value.trim().is_empty()) {
-        return Err(AppError::msg("Notification email is required unless notifications are disabled."));
+    if project.notification_mode != "none"
+        && project
+            .email
+            .as_deref()
+            .map_or(true, |value| value.trim().is_empty())
+    {
+        return Err(AppError::msg(
+            "Notification email is required unless notifications are disabled.",
+        ));
     }
     Ok(())
 }

@@ -29,6 +29,8 @@ test('project state controls its label and default destination', () => {
   });
   assert.equal(projectProgress({ hpcPrepared: true, attempts: [{ lifecycle: 'completed' }] }).route, '/results');
   assert.equal(projectProgress({ generatedDir: '/local/project', hpcPrepared: false }).label, 'Ready to upload');
+  assert.equal(projectProgress({ inputValidationConfirmed: 'inputs', pipelineSettingsConfirmed: 'pipeline' }).label, 'Ready to create');
+  assert.equal(projectProgress({ pipelineSettingsConfirmed: 'pipeline' }).label, 'Ready to validate inputs');
   assert.equal(projectProgress({ hpcPrepared: true, attempts: [{ lifecycle: 'failed' }] }).route, '/monitor');
 });
 
@@ -63,7 +65,7 @@ test('environment state is scoped by Phoenix user, pipeline, and pinned version'
 test('environment readiness never blocks local project progress or upload', () => {
   const pending = workflowCapabilities({
     projectName: 'oat', localProjectReady: true, sshReady: true,
-    destinationConfirmed: true, hpcUploaded: false, environmentState: 'preparing'
+    pipelineConfirmed: true, destinationConfirmed: true, hpcUploaded: false, environmentState: 'preparing'
   });
   assert.equal(pending.canContinueToInputs, true);
   assert.equal(pending.canUpload, true);
@@ -72,16 +74,16 @@ test('environment readiness never blocks local project progress or upload', () =
 
   const ready = workflowCapabilities({
     projectName: 'oat', localProjectReady: true, sshReady: true,
-    destinationConfirmed: true, hpcUploaded: true, environmentState: 'ready'
+    pipelineConfirmed: true, destinationConfirmed: true, hpcUploaded: true, environmentState: 'ready'
   });
   assert.equal(ready.canExecuteRun, true);
+  assert.equal(workflowCapabilities({ projectName: 'oat' }).canContinueToInputs, false);
 });
 
-test('newly prepared environments need verification, while legacy ready bundles stay runnable', () => {
-  assert.equal(pipelineEnvironmentReady({ state: 'ready', verificationState: 'verified' }), true);
-  assert.equal(pipelineEnvironmentReady({ state: 'ready', verificationState: 'not_run' }), true);
-  assert.equal(pipelineEnvironmentReady({ state: 'ready', verificationState: 'queued' }), false);
-  assert.equal(pipelineEnvironmentReady({ state: 'ready', verificationState: 'failed' }), false);
+test('ready offline bundles are runnable without a generic test-profile run', () => {
+  assert.equal(pipelineEnvironmentReady({ state: 'ready' }), true);
+  assert.equal(pipelineEnvironmentReady({ state: 'preparing' }), false);
+  assert.equal(pipelineEnvironmentReady({ state: 'failed' }), false);
 });
 
 test('pilot defaults to the largest complete read pair', () => {

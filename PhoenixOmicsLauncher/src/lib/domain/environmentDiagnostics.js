@@ -1,5 +1,5 @@
-/** @param {string[]} lines @param {'preparation' | 'verification'} [phase] */
-export function diagnoseEnvironment(lines, phase = 'preparation') {
+/** @param {string[]} lines */
+export function diagnoseEnvironment(lines) {
   const text = lines.join('\n').toLowerCase();
   if (/quota|no space left|disk full|exceeded.*storage/.test(text)) {
     return {
@@ -22,11 +22,11 @@ export function diagnoseEnvironment(lines, phase = 'preparation') {
   if (/curl|timed out|connection reset|temporary failure|could not resolve|download.*fail|http.*(403|404|500|502|503)|tls|ssl/.test(text)) {
     return {
       title: 'The offline pipeline download did not complete',
-      action: 'Select Prepare & verify pipeline again. If the same issue returns, send the diagnostic report to your lab maintainer.'
+      action: 'Select Prepare pipeline again. If the same issue returns, send the diagnostic report to your lab maintainer.'
     };
   }
   return {
-    title: `Pipeline ${phase} stopped`,
+    title: 'Pipeline preparation stopped',
     action: 'Send the diagnostic report to your lab maintainer. No project inputs or results were changed.'
   };
 }

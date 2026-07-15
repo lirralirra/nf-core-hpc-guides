@@ -1,20 +1,29 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { app } from '$lib/stores/project.svelte';
-  import { Check, FileBarChart, FolderSearch, PlayCircle, Settings2, SlidersHorizontal } from 'lucide-svelte';
+  import { Check, FileBarChart, FolderPlus, FolderSearch, PlayCircle, Settings2 } from 'lucide-svelte';
 
-  type FlowStep = 'setup' | 'inputs' | 'configure' | 'run' | 'results';
+  type FlowStep = 'setup' | 'inputs' | 'create' | 'run' | 'results';
   let { active, onSelect }: { active: FlowStep; onSelect?: (step: FlowStep) => void } = $props();
 
   const steps = [
     { id: 'setup', label: 'Project setup', icon: Settings2 },
     { id: 'inputs', label: 'Inputs validation', icon: FolderSearch },
-    { id: 'configure', label: 'Configure pipeline', icon: SlidersHorizontal },
+    { id: 'create', label: 'Create project', icon: FolderPlus },
     { id: 'run', label: 'Run', icon: PlayCircle },
     { id: 'results', label: 'Results', icon: FileBarChart }
   ] as const;
 
-  const setupDone = $derived(app.hpcPrepared);
+  const setupDone = $derived(Boolean(app.activeProject.pipelineSettingsConfirmed));
+  const inputsDone = $derived(Boolean(app.activeProject.inputValidationConfirmed));
+  const created = $derived(Boolean(app.generatedDir));
+
+  function isDone(step: FlowStep) {
+    return step === 'setup' ? setupDone
+      : step === 'inputs' ? inputsDone
+      : step === 'create' ? created
+      : false;
+  }
 
   function select(step: FlowStep) {
     if (onSelect) { onSelect(step); return; }
@@ -26,8 +35,8 @@
 
 <aside class="flow-rail" aria-label="Project workflow">
   {#each steps as step, index}
-    <button type="button" class:active={active === step.id} class:done={setupDone && index < 3} onclick={() => select(step.id)}>
-      <span class="step-mark">{#if setupDone && index < 3}<Check class="h-3 w-3" />{:else}{index + 1}{/if}</span>
+    <button type="button" class:active={active === step.id} class:done={isDone(step.id)} onclick={() => select(step.id)}>
+      <span class="step-mark">{#if isDone(step.id)}<Check class="h-3 w-3" />{:else}{index + 1}{/if}</span>
       <span class="step-label">{step.label}</span>
     </button>
     {#if index === 2}<div class="flow-divider"></div>{/if}

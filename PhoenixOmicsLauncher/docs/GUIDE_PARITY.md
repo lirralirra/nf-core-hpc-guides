@@ -8,10 +8,12 @@
 | --- | --- | --- | --- | --- |
 | Input scan and samplesheet | Shell scan/validation scripts | Graphical scan, validation and samplesheet | 保留 App 体验并覆盖 guide 校验规则 | Partial |
 | Project configuration | Reviewable `configs/configure.yaml` | Typed state + generated native `configs/params.yaml` | 保留 native YAML，并在 Run files 中 review | Partial |
+| CUT&RUN duplicate handling | Completed project required a high-duplication correction after the original run | Explicit controls-only / targets + controls setting, generated native parameter, and report summary | Keep nf-core default while making target dedup a reviewable scientific choice | Improved |
+| CUT&RUN custom MACS2 genome size | Corrected barley analysis calculated MorexV3 FASTA total length | Derived from the validated selected FASTA | Do not hardcode barley; record the generated `macs_gsize` | Improved |
 | Project metadata | `PROJECT_INFO.md` + configure YAML | Project manifest/state | 确保生成文件与 UI snapshot 一致 | Partial |
 | Nextflow config | Phoenix SLURM/Apptainer limits and large-genome examples | 基础 Phoenix config | 恢复缺少的 process overrides、retry 和资源规则 | Partial |
 | Preflight preview | Real project inputs with `-preview` | Implemented | 保留并显示清晰结果 | Complete |
-| Pipeline preparation and verification | Test profile, cache warm-up, runtime directory preparation | One user-level HPC environment with shared runtime/images and versioned bundles | `Prepare & verify pipeline` 在登录节点创建固定 bundle/config 并复用共享 image cache，随后在 SLURM 严格离线运行 test profile；验证不下载依赖 | Partial |
+| Pipeline preparation | Cache warm-up, runtime directory preparation | One user-level HPC environment with shared runtime/images and versioned bundles | `Prepare pipeline` 在登录节点创建固定 bundle/config 并复用共享 image cache，再使用离线 preview 检查 workflow/config；实际执行由 project Check/Pilot 覆盖 | Improved |
 | Limited safe fixes | Cache/TMP/work preparation and resume retry | Known resource exits use bounded Nextflow dynamic retry; file fixes remain confirmed | Check 只检测；继续补全可确认的 file repair recipes | Partial |
 | Pilot sample selection | First/user/smallest/largest | Smallest/largest logic | 提供清晰默认值并保留可扩展选择 | Partial |
 | Pilot trace analysis | Parses trace and recommends STAR resources | Trace generated but not analysed | 自动生成 reviewable attempt override | Missing |
@@ -23,7 +25,7 @@
 | Local create without SSH | Template can be created locally | Create/upload currently coupled | 先创建完整 Local project；SSH 连接后再上传 `/hpcfs` | Missing |
 | Validation gating | Guide要求 preflight before full run | Environment/Pilot optional | 这是有意产品变化，保留 optional | Intentional difference |
 | Multi-pipeline support | RNA-seq guide only | RNA-seq and CUT&RUN | 共享能力，pipeline-specific rules 分离 | Improved |
-| Proven Phoenix hotfixes | Successful projects record STAR/Salmon, Apptainer PATH, CSI and reporting fixes | A few examples are embedded in generated config | 转成 version/pipeline/error-specific repair recipes，不永久套用 | Partial |
+| Proven Phoenix hotfixes | Successful projects record STAR/Salmon, Apptainer PATH, CSI and reporting fixes | CUT&RUN emits its proven CSI and reporting compatibility overrides; remaining recipes stay version/pipeline-specific | Do not apply a completed-project hotfix outside its matching pipeline/version | Improved |
 | Evidence provenance | Guide and completed projects retain reports/configs/logs | App does not expose source/evidence for generated decisions | 记录最终有效配置及必要依据，不记录大量 environment verification debug history | Missing |
 
 ## Parity Rule

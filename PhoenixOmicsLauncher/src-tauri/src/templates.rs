@@ -5,8 +5,40 @@
 use crate::models::{PipelineSettings, Project};
 use crate::pipelines;
 
+/// Every generated process is constrained to this maximum Phoenix walltime.
+/// The executor status-read window is derived from the same value below.
+const MAX_TASK_WALLTIME_HOURS: u16 = 168;
+
 /// Phoenix SLURM + Apptainer executor config (shared by both pipelines).
 pub fn nextflow_config(pipeline: &str) -> String {
+    let star_override = if pipeline == "rnaseq" {
+        "    withName: '.*:STAR_ALIGN'             { maxForks = 2 }\n"
+    } else {
+        ""
+    };
+    let pipeline_overrides = if pipeline == "cutandrun" {
+        r#"
+
+    // Large genomes can exceed the 512 Mb coordinate limit of tabix TBI.
+    // CSI keeps the annotation BED and BAM indexes valid for those genomes.
+    withName: 'NFCORE_CUTANDRUN:CUTANDRUN:PREPARE_GENOME:TABIX_BGZIPTABIX' {
+        ext.args2 = '-C'
+    }
+    withName: '.*:SAMTOOLS_INDEX' {
+        ext.args = '-c'
+    }
+
+    // This reporting-only task may not receive an optional fragment-length file.
+    // Keep valid alignment, peak, and MultiQC outputs available in that case.
+    withName: 'NFCORE_CUTANDRUN:CUTANDRUN:FRAG_LEN_HIST' {
+        errorStrategy = 'ignore'
+    }
+"#
+    } else {
+        ""
+    };
+
+    let max_task_walltime_hours = MAX_TASK_WALLTIME_HOURS;
     format!(
         r#"// SLURM executor settings for nf-core/{pipeline} on the University of Adelaide Phoenix HPC.
 // Nextflow runs as a lightweight DRIVER job and submits each step as its own SLURM job.
@@ -14,7 +46,10 @@ pub fn nextflow_config(pipeline: &str) -> String {
 
 executor {{
     name            = 'slurm'
-    exitReadTimeout = '60 min'
+    // Phoenix can keep a legitimate long-running task visible to Slurm before
+    // its completion status is readable. Match the maximum permitted task time
+    // so Nextflow does not mistake a long alignment for an external failure.
+    exitReadTimeout = '{max_task_walltime_hours} h'
     pollInterval    = '30 sec'
 }}
 
@@ -24,7 +59,7 @@ process {{
     clusterOptions = '--mail-type=NONE'
     maxRetries = 10
     errorStrategy = {{ task.exitStatus in [137, 143, 247] ? 'retry' : 'terminate' }}
-    resourceLimits = [ cpus: 32, memory: 350.GB, time: 168.h ]
+    resourceLimits = [ cpus: 32, memory: 350.GB, time: {max_task_walltime_hours}.h ]
 
     // Known OOM/walltime exits retry only the failed task. Each retry increases
     // memory and walltime; resourceLimits prevents unschedulable requests.
@@ -35,7 +70,8 @@ process {{
     // ---- Large-genome overrides (uncomment + tune for big genomes) ----
     // withName: '.*:STAR_GENOMEGENERATE' {{ cpus = 8; memory = '320 GB'; time = '48h'; queue = 'highmem' }}
     // 350 GB concurrent-memory budget: floor(350 / 130) = 2 STAR samples at once.
-    withName: '.*:STAR_ALIGN'             {{ maxForks = 2 }}
+{star_override}
+{pipeline_overrides}
 }}
 
 // Apptainer is the container runtime on Phoenix.
@@ -94,9 +130,20 @@ pub fn params_yaml(project: &Project) -> String {
                 "normalisation_mode: {}\n",
                 cutandrun.normalisation_mode
             ));
+            // The App always supplies a custom FASTA/GTF. nf-core/cutandrun 3.2.2
+            // can schedule deepTools matrices with an empty BigWig channel for
+            // custom genomes, so keep core results available and omit only those
+            // non-essential heatmap reports.
+            s.push_str("skip_heatmaps: true\ndt_calc_all_matrix: false\n");
+            if cutandrun.deduplicate_targets {
+                s.push_str("dedup_target_reads: true\n");
+            }
             s.push_str(&format!("use_control: {}\n", cutandrun.use_control));
-            if let Some(fa) = &cutandrun.spikein_fasta {
-                s.push_str(&format!("spikein_fasta: input/spikein/{}\n", file_name(fa)));
+            if cutandrun.normalisation_mode == "Spikein" {
+                let fa = cutandrun.spikein_fasta.as_deref().unwrap_or_default();
+                if !fa.trim().is_empty() {
+                    s.push_str(&format!("spikein_fasta: input/spikein/{}\n", file_name(fa)));
+                }
             }
             if let Some(bl) = &cutandrun.blacklist {
                 s.push_str(&format!("blacklist: input/blacklist/{}\n", file_name(bl)));
@@ -113,6 +160,7 @@ pub fn params_yaml(project: &Project) -> String {
 
 /// SLURM driver wrapper submitted with `sbatch submit.sbatch`.
 pub fn submit_sbatch(project: &Project) -> String {
+    let job_name = format!("{}_{}", project.pipeline, safe(&project.hpc_project_name));
     let mail_type = match project.notification_mode.as_str() {
         "action_only" => Some("FAIL"),
         "complete_only" => Some("END"),
@@ -134,10 +182,15 @@ pub fn submit_sbatch(project: &Project) -> String {
 #SBATCH --time=72:00:00
 #SBATCH -p batch
 {email}set -euo pipefail
-cd "$(dirname "$0")"
+if [[ -n "${{SLURM_SUBMIT_DIR:-}}" ]]; then
+  PROJECT_DIR="$SLURM_SUBMIT_DIR"
+else
+  PROJECT_DIR="$(cd "$(dirname "${{BASH_SOURCE[0]}}")" && pwd)"
+fi
+cd "$PROJECT_DIR"
 exec bash run.sh "$@"
 "##,
-        jobname = format!("{}_{}", project.pipeline, safe(&project.hpc_project_name)),
+        jobname = job_name,
         email = email
     )
 }
@@ -150,6 +203,12 @@ pub fn run_sh(project: &Project) -> String {
     format!(
         r##"#!/usr/bin/env bash
 set -euo pipefail
+if [[ -n "${{SLURM_SUBMIT_DIR:-}}" ]]; then
+  PROJECT_DIR="$SLURM_SUBMIT_DIR"
+else
+  PROJECT_DIR="$(cd "$(dirname "${{BASH_SOURCE[0]}}")" && pwd)"
+fi
+cd "$PROJECT_DIR"
 mkdir -p logs
 ENV_ROOT="/hpcfs/users/$USER/GingerIsland/environment"
 ENV_DIR="$ENV_ROOT/bundles/{pipeline}/{version}"
@@ -221,9 +280,9 @@ pub fn pilot_run_sh(project: &Project) -> String {
       done | sort "$sort_flag" | head -n 1 | cut -d, -f2-"#
     };
     let clear_control = if project.pipeline == "cutandrun" {
-        r#"# A single target sample has no matching IgG row. Validate the runtime
+        r##"# A single target sample has no matching IgG row. Validate the runtime
 # without control-normalised peak calling; the full run retains the confirmed design.
-selected_line="$(awk -F, 'BEGIN{OFS=","} {$5=""; print}' <<< "$selected_line")"#
+selected_line="$(printf '%s\n' "$selected_line" | awk -F, 'BEGIN { OFS=FS } {$5=""; print}')""##
     } else {
         ""
     };
@@ -242,7 +301,12 @@ selected_line="$(awk -F, 'BEGIN{OFS=","} {$5=""; print}' <<< "$selected_line")"#
 #SBATCH -p batch
 #SBATCH --mail-type=NONE
 set -euo pipefail
-cd "$(dirname "$0")/.."
+if [[ -n "${{SLURM_SUBMIT_DIR:-}}" ]]; then
+  PROJECT_DIR="$SLURM_SUBMIT_DIR"
+else
+  PROJECT_DIR="$(cd "$(dirname "${{BASH_SOURCE[0]}}")/.." && pwd)"
+fi
+cd "$PROJECT_DIR"
 mkdir -p logs reports work
 
 SAMPLE_MODE="${{SAMPLE_MODE:-largest}}"
@@ -359,6 +423,30 @@ lines <- c("# Project report", "", paste0("Generated: ", Sys.time()), "", "## Ev
 if (length(stats)) {
   lines <- c(lines, "", "## MultiQC general statistics", "", paste(readLines(stats[[1]], n = 20, warn = FALSE), collapse = "\\n"))
 }
+
+# CUT&RUN duplicate handling is recorded in the generated params. For paired-end
+# data, a deduplicated BAM's total reads / 2 is the number of retained fragments.
+args_all <- commandArgs(trailingOnly = FALSE)
+script_arg <- args_all[grep("^--file=", args_all)]
+project_root <- if (length(script_arg)) dirname(dirname(normalizePath(sub("^--file=", "", script_arg[[1]])))) else ""
+params <- if (nzchar(project_root)) file.path(project_root, "configs", "params.yaml") else ""
+if (nzchar(params) && file.exists(params)) {
+  params_lines <- readLines(params, warn = FALSE)
+  dedup_targets <- any(grepl("^dedup_target_reads:[[:space:]]*true", params_lines, ignore.case = TRUE))
+  dedup_flags <- list.files(results, pattern = "\\.flagstat$", recursive = TRUE, full.names = TRUE)
+  dedup_flags <- dedup_flags[grepl("/target/dedup/", gsub("\\\\", "/", dedup_flags), fixed = TRUE)]
+  lines <- c(lines, "", "## CUT&RUN duplicate handling", "", paste0("- Target deduplication: ", ifelse(dedup_targets, "targets + controls", "controls only")))
+  if (length(dedup_flags)) {
+    rows <- vapply(dedup_flags, function(path) {
+      first_line <- readLines(path, n = 1, warn = FALSE)
+      total <- if (length(first_line)) suppressWarnings(as.numeric(sub(" .*", "", first_line[[1]]))) else NA_real_
+      sample <- sub("\\.flagstat$", "", basename(path))
+      if (!is.na(total) && total %% 2 == 0) paste0("| ", sample, " | ", format(total / 2, big.mark = ",", scientific = FALSE), " |") else ""
+    }, character(1))
+    rows <- rows[nzchar(rows)]
+    if (length(rows)) lines <- c(lines, "", "| Sample | Deduplicated fragments |", "| --- | ---: |", rows)
+  }
+}
 writeLines(lines, out)
 cat("Wrote", out, "\\n")
 "###.into()
@@ -441,10 +529,11 @@ mod tests {
                 cutandrun: CutAndRunSettings {
                     peak_caller: "seacr,macs2".into(),
                     normalisation_mode: "CPM".into(),
+                    deduplicate_targets: true,
                     use_control: true,
                     blacklist: None,
                     effective_genome_size: Some("4225577519".into()),
-                    spikein_fasta: Some("/data/inputs/ecoli_K12_MG1655.fa".into()),
+                    spikein_fasta: None,
                 },
             },
             sample_sheet: vec![],
@@ -456,9 +545,24 @@ mod tests {
     fn cutandrun_params_use_the_offline_project_inputs() {
         let params = params_yaml(&cutandrun_project());
         assert!(params.contains("gtf: input/annotation/MorexV3.gtf"));
-        assert!(params.contains("spikein_fasta: input/spikein/ecoli_K12_MG1655.fa"));
+        assert!(params.contains("dedup_target_reads: true"));
+        assert!(params.contains("skip_heatmaps: true"));
+        assert!(params.contains("dt_calc_all_matrix: false"));
+        assert!(!params.contains("spikein_fasta:"));
         assert!(params.contains("peakcaller: seacr,macs2"));
         assert!(params.contains("macs_gsize: 4225577519"));
+    }
+
+    #[test]
+    fn cutandrun_controls_only_does_not_request_target_deduplication() {
+        let mut project = cutandrun_project();
+        let PipelineSettings::Cutandrun { cutandrun } = &mut project.settings else {
+            unreachable!()
+        };
+        cutandrun.deduplicate_targets = false;
+
+        assert!(!params_yaml(&project).contains("dedup_target_reads:"));
+        assert!(params_yaml(&project).contains("skip_heatmaps: true"));
     }
 
     #[test]
@@ -483,12 +587,74 @@ mod tests {
     }
 
     #[test]
+    fn slurm_scripts_resolve_the_original_project_directory() {
+        let project = cutandrun_project();
+        for script in [
+            submit_sbatch(&project),
+            run_sh(&project),
+            pilot_run_sh(&project),
+        ] {
+            assert!(script.contains("SLURM_SUBMIT_DIR"));
+            assert!(script.contains("PROJECT_DIR="));
+            assert!(script.contains("cd \"$PROJECT_DIR\""));
+        }
+        assert!(!pilot_run_sh(&project).contains("cd \"$(dirname \"$0\")/..\""));
+    }
+
+    #[test]
+    fn generated_slurm_scripts_are_valid_bash() {
+        use std::process::Command;
+
+        let dir = std::env::temp_dir().join(format!(
+            "ginger-island-script-syntax-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let project = cutandrun_project();
+        for (name, script) in [
+            ("submit.sbatch", submit_sbatch(&project)),
+            ("run.sh", run_sh(&project)),
+            ("pilot_run.sh", pilot_run_sh(&project)),
+        ] {
+            let path = dir.join(name);
+            std::fs::write(&path, script).unwrap();
+            assert!(
+                Command::new("bash")
+                    .arg("-n")
+                    .arg(&path)
+                    .status()
+                    .unwrap()
+                    .success(),
+                "{name} is not valid Bash"
+            );
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn known_resource_failures_scale_with_bounded_retries() {
         let config = nextflow_config("rnaseq");
+        assert!(config.contains(&format!(
+            "exitReadTimeout = '{} h'",
+            MAX_TASK_WALLTIME_HOURS
+        )));
         assert!(config.contains("maxRetries = 10"));
         assert!(config.contains("task.exitStatus in [137, 143, 247]"));
         assert!(config.contains("memory = { 64.GB * task.attempt }"));
         assert!(config.contains("time = { 24.h * task.attempt }"));
-        assert!(config.contains("resourceLimits = [ cpus: 32, memory: 350.GB, time: 168.h ]"));
+        assert!(config.contains(&format!(
+            "resourceLimits = [ cpus: 32, memory: 350.GB, time: {}.h ]",
+            MAX_TASK_WALLTIME_HOURS
+        )));
+    }
+
+    #[test]
+    fn cutandrun_uses_csi_for_large_genome_indexes() {
+        let config = nextflow_config("cutandrun");
+        assert!(config.contains("TABIX_BGZIPTABIX' {\n        ext.args2 = '-C'\n    }"));
+        assert!(config.contains("withName: '.*:SAMTOOLS_INDEX' {\n        ext.args = '-c'\n    }"));
+        assert!(config.contains("FRAG_LEN_HIST' {\n        errorStrategy = 'ignore'\n    }"));
+        assert!(!nextflow_config("rnaseq").contains("TABIX_BGZIPTABIX"));
+        assert!(!config.contains("STAR_ALIGN"));
     }
 }

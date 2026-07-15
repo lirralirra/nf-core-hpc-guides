@@ -18,7 +18,7 @@
   import { app } from '$lib/stores/project.svelte';
   import { getPipeline, pipelineOptions } from '$lib/pipelines';
   import type { NotificationMode, PipelineId, ReferenceAnnotationValidation } from '$lib/types';
-  import { scanFastq, validateReferenceAnnotation, generateProject, pickFolder, startUpload, saveProjectManifest } from '$lib/tauri/api';
+  import { scanFastq, validateReferenceAnnotation, fastaAssemblySize, generateProject, pickFolder, startUpload, saveProjectManifest } from '$lib/tauri/api';
   import { slugify } from '$lib/utils';
   import { revealNextStep } from '$lib/utils/flowNavigation';
   import {
@@ -37,7 +37,7 @@
     ClipboardCheck, ArrowLeft, ArrowRight, RefreshCcw
   } from 'lucide-svelte';
 
-  type CreateTab = 'details' | 'validate' | 'configure';
+  type CreateTab = 'details' | 'validate' | 'create';
 
   let scanning = $state(false);
   let validatingInputFiles = $state(false);
@@ -46,12 +46,13 @@
   let samplesExpanded = $state(false);
   let scanError = $state<string | null>(null);
   const requestedStep = page.url.searchParams.get('step');
-  let activeTab = $state<CreateTab>(requestedStep === 'inputs' ? 'validate' : requestedStep === 'configure' ? 'configure' : 'details');
+  let activeTab = $state<CreateTab>(requestedStep === 'create' ? 'create' : requestedStep === 'inputs' ? 'validate' : 'details');
   let genResult = $state<{ dir: string; count: number } | null>(null);
   let prepareStatus = $state<'idle' | 'creating' | 'local_ready' | 'uploading' | 'ready' | 'failed'>('idle');
   let uploadProgress = $state<number | null>(null);
   let inputFileValidation = $state<ReferenceAnnotationValidation | null>(null);
   let validatedFileSignature = $state('');
+  let macsGenomeSizeSignature = $state('');
 
   const analysisOptions = pipelineOptions();
   const notificationOptions = [
@@ -101,6 +102,11 @@
       && app.project.sampleSheet.length
     )
   );
+  const macsGenomeSize = $derived.by(() => {
+    if (app.project.settings.pipeline !== 'cutandrun') return null;
+    if (macsGenomeSizeSignature !== app.project.reference) return null;
+    return app.project.settings.cutandrun.effectiveGenomeSize;
+  });
   const notificationEmailValid = $derived(
     app.project.notificationMode === 'none'
     || /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(app.project.email ?? '')
@@ -176,12 +182,12 @@
   ));
   const workflow = $derived(workflowCapabilities({
     projectName: app.project.name,
+    pipelineConfirmed,
     localProjectReady: generatedFilesCurrent,
     sshReady: Boolean(app.connection?.ok && app.selectedAlias),
     destinationConfirmed: hpcDestinationConfirmed,
     hpcUploaded: app.hpcPrepared,
-    environmentState: app.environment()?.state,
-    environmentVerificationState: app.environment()?.verificationState
+    environmentState: app.environment()?.state
   }));
   const generationIssues = $derived.by(() => {
     const issues: string[] = [];
@@ -191,11 +197,11 @@
     if (app.project.settings.pipeline === 'cutandrun') {
       const settings = app.project.settings.cutandrun;
       if (settings.normalisationMode === 'Spikein' && !settings.spikeinFasta) {
-        issues.push('Configure pipeline: choose a local spike-in FASTA for Phoenix, or change Normalisation away from Spike-in.');
+        issues.push('Pipeline settings: choose a local spike-in FASTA, or change Normalisation away from Spike-in.');
       }
       if (settings.useControl && !sampleSheetRows.some((row) => row.control?.trim())) issues.push('Inputs validation: assign an IgG control or turn off Use IgG control.');
     }
-    if (!pipelineConfirmed) issues.push('Configure pipeline: confirm pipeline settings.');
+    if (!pipelineConfirmed) issues.push('Pipeline settings: confirm the selected settings.');
     return issues;
   });
   const uploadIssues = $derived.by(() => {
@@ -251,6 +257,7 @@
       const result = await validateReferenceAnnotation(app.project.reference, app.project.annotation);
       inputFileValidation = result;
       validatedFileSignature = signature;
+      await refreshMacsGenomeSize(result.reference.state === 'valid');
       if (
         app.scan
         && app.scan.duplicates.length === 0
@@ -357,6 +364,23 @@
     revealNextStep('create-project');
   }
 
+  async function refreshMacsGenomeSize(referenceIsValid = selectedFilesChecked && referenceCheck?.state === 'valid') {
+    macsGenomeSizeSignature = '';
+    if (
+      app.project.settings.pipeline !== 'cutandrun'
+      || !app.project.settings.cutandrun.peakCaller.includes('macs2')
+      || !referenceIsValid
+    ) return;
+    try {
+      const bases = await fastaAssemblySize(app.project.reference);
+      app.project.settings.cutandrun.effectiveGenomeSize = String(bases);
+      macsGenomeSizeSignature = app.project.reference;
+      app.save();
+    } catch (error) {
+      scanError = String(error).replace(/^Error:\s*/, '');
+    }
+  }
+
   // Keep the in-progress scientific setup when moving between steps or projects.
   $effect(() => {
     JSON.stringify(app.projects);
@@ -397,11 +421,11 @@
 
   <div class="create-workspace">
     <ProjectFlowRail
-      active={activeTab === 'details' ? 'setup' : activeTab === 'validate' ? 'inputs' : 'configure'}
+      active={activeTab === 'details' ? 'setup' : activeTab === 'validate' ? 'inputs' : 'create'}
       onSelect={(step) => {
         if (step === 'setup') activeTab = 'details';
         else if (step === 'inputs') activeTab = 'validate';
-        else if (step === 'configure') activeTab = 'configure';
+        else if (step === 'create') activeTab = 'create';
         else if (step === 'run') goto('/monitor');
         else goto('/results');
       }}
@@ -413,6 +437,20 @@
         <section class="setup-group analysis-group">
           <header><span>1</span><h2>Choose analysis</h2></header>
           <Select id="analysis" value={app.project.pipeline} options={analysisOptions} onchange={(id) => app.setPipeline(id as PipelineId)} />
+          <div id="pipeline-settings" class="pipeline-settings">
+            <div class="pipeline-settings-heading"><span>Pipeline settings</span><code>{pipeline.repo} · {app.project.pipelineVersion}</code></div>
+            {#if app.project.settings.pipeline === 'rnaseq'}
+              <RnaseqSettingsPanel bind:settings={app.project.settings.rnaseq} />
+            {:else}
+              <CutAndRunSettingsPanel bind:settings={app.project.settings.cutandrun} {macsGenomeSize} onPeakCallerChange={refreshMacsGenomeSize} />
+            {/if}
+            <div class="pipeline-confirm-action">
+              <Button class="task-action" variant={pipelineConfirmed ? 'success' : 'action'} onclick={confirmPipeline}>
+                <ClipboardCheck class="h-4 w-4" />
+                {pipelineConfirmed ? 'Pipeline confirmed' : 'Confirm pipeline'}
+              </Button>
+            </div>
+          </div>
         </section>
 
         <section class="setup-group project-group">
@@ -579,57 +617,25 @@
       {/if}
       <div id="inputs-next-step" class="step-actions step-actions-split">
         <Button variant="outline" onclick={() => (activeTab = 'details')}><ArrowLeft class="h-4 w-4" /> Project setup</Button>
-        <Button onclick={() => (activeTab = 'configure')}>
-          Continue to configure <ArrowRight class="h-4 w-4" />
+        <Button onclick={() => (activeTab = 'create')} disabled={!inputsConfirmed}>
+          Continue to create project <ArrowRight class="h-4 w-4" />
         </Button>
       </div>
     </div>
-  {:else}
-    <div class="space-y-4">
-      <Card class="section-panel overflow-hidden">
-        <CardHeader class="pipeline-heading">
-          <CardTitle>Pipeline settings</CardTitle>
-          <span class="pipeline-version">{pipeline.repo} · {app.project.pipelineVersion}</span>
-        </CardHeader>
-        <CardContent>
-          {#if app.project.settings.pipeline === 'rnaseq'}
-            <RnaseqSettingsPanel bind:settings={app.project.settings.rnaseq} />
-          {:else}
-            <CutAndRunSettingsPanel bind:settings={app.project.settings.cutandrun} />
-          {/if}
-        </CardContent>
-        <CardContent class="pt-0">
-          <div class="pipeline-confirm-action">
-            <Button
-              class="task-action"
-              variant={pipelineConfirmed ? 'success' : 'action'}
-              onclick={confirmPipeline}
-            >
-              <ClipboardCheck class="h-4 w-4" />
-              {pipelineConfirmed ? 'Pipeline confirmed' : 'Confirm pipeline'}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-    </div>
-  {/if}
-    </section>
-  </div>
-
-  {#if activeTab === 'configure'}
-  <div id="create-project" class="create-project-action">
-      <div class="create-project-issues">
-        {#if generationIssues.length}
-          <div class="create-warning flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-warning">
-            <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
-            <div>
-              <div class="mb-1 font-medium">Action required</div>
-              <ul class="space-y-1">{#each generationIssues as issue}<li>{issue}</li>{/each}</ul>
+  {:else if activeTab === 'create'}
+    <div class="create-stage space-y-4">
+      <section id="create-project" class="create-project-action">
+        <div class="create-project-issues">
+          {#if generationIssues.length}
+            <div class="create-warning flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4 text-warning">
+              <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <div class="mb-1 font-medium">Action required</div>
+                <ul class="space-y-1">{#each generationIssues as issue}<li>{issue}</li>{/each}</ul>
+              </div>
             </div>
-          </div>
-        {/if}
-      </div>
+          {/if}
+        </div>
         {#if generatedFilesCurrent}
           <div class="local-ready-status"><FileCheck2 class="h-4 w-4" /> Local project ready</div>
         {:else}
@@ -637,45 +643,51 @@
             {#snippet icon()}<Sparkles class="h-4 w-4" />{/snippet}
           </OperationAction>
         {/if}
-  </div>
+      </section>
 
-  {#if genResult || generatedFilesCurrent}
-    <div id="project-created">
-    <Card class="project-created border-success/40">
-      <CardContent class="project-created-content">
-        <div class="project-created-summary">
-          <div class="flex items-center gap-2 text-success">
-            <FileCheck2 class="h-4 w-4" /> Local project ready
-          </div>
-          <div class="project-paths">
-            <div>
-              <span>Local project</span><code>{localProjectFolder}</code>
-            </div>
-            <div>
-              <span>HPC project</span><code>{app.remoteProjectDir || hpcRunFolder || 'Not connected'}</code>
-            </div>
-          </div>
-        </div>
-        <div class="project-created-actions">
-          <OperationAction class="task-action" operation="projectUpload" phase={prepareStatus === 'uploading' ? 'working' : prepareStatus === 'ready' ? 'done' : 'action'} onclick={uploadProject} disabled={uploadIssues.length > 0 || generating}>
-            {#snippet icon()}<ArrowRight class="h-4 w-4" />{/snippet}
-          </OperationAction>
-          {#if prepareStatus === 'uploading' && uploadProgress != null}<span class="upload-status">{uploadProgress.toFixed(0)}%</span>{/if}
-          {#if uploadIssues.length && prepareStatus !== 'ready'}<span class="upload-status">{uploadIssues[0]}</span>{/if}
-        </div>
-      </CardContent>
-      {#if prepareStatus === 'ready'}
-        <div id="project-next-step" class="project-next-step">
-          {#if !workflow.canExecuteRun}
-            <button class="project-environment-link" type="button" onclick={() => goto('/settings')}><AlertTriangle class="h-4 w-4" /><span>Environment not ready</span><strong>Go to Prerequisites</strong></button>
-          {/if}
-          <Button onclick={() => goto('/monitor')}>Continue to Run <ArrowRight class="h-4 w-4" /></Button>
+      {#if genResult || generatedFilesCurrent}
+        <div id="project-created">
+          <Card class="project-created border-success/40">
+            <CardContent class="project-created-content">
+              <div class="project-created-summary">
+                <div class="flex items-center gap-2 text-success">
+                  <FileCheck2 class="h-4 w-4" /> Local project ready
+                </div>
+                <div class="project-paths">
+                  <div>
+                    <span>Local project</span><code>{localProjectFolder}</code>
+                  </div>
+                  <div>
+                    <span>HPC project</span><code>{app.remoteProjectDir || hpcRunFolder || 'Not connected'}</code>
+                  </div>
+                </div>
+              </div>
+              <div class="project-created-actions">
+                <OperationAction class="task-action" operation="projectUpload" phase={prepareStatus === 'uploading' ? 'working' : prepareStatus === 'ready' ? 'done' : 'action'} onclick={uploadProject} disabled={uploadIssues.length > 0 || generating}>
+                  {#snippet icon()}<ArrowRight class="h-4 w-4" />{/snippet}
+                </OperationAction>
+                {#if prepareStatus === 'uploading' && uploadProgress != null}<span class="upload-status">{uploadProgress.toFixed(0)}%</span>{/if}
+                {#if uploadIssues.length && prepareStatus !== 'ready'}<span class="upload-status">{uploadIssues[0]}</span>{/if}
+              </div>
+            </CardContent>
+            {#if prepareStatus === 'ready'}
+              <div id="project-next-step" class="project-next-step">
+                {#if !workflow.canExecuteRun}
+                  <button class="project-environment-link" type="button" onclick={() => goto('/settings')}><AlertTriangle class="h-4 w-4" /><span>Environment not ready</span><strong>Go to Prerequisites</strong></button>
+                {/if}
+                <Button onclick={() => goto('/monitor')}>Continue to Run <ArrowRight class="h-4 w-4" /></Button>
+              </div>
+            {/if}
+          </Card>
         </div>
       {/if}
-    </Card>
+      <div class="step-actions step-actions-split">
+        <Button variant="outline" onclick={() => (activeTab = 'validate')}><ArrowLeft class="h-4 w-4" /> Inputs validation</Button>
+      </div>
     </div>
   {/if}
-  {/if}
+    </section>
+  </div>
 </div>
 
 <style>
@@ -706,8 +718,10 @@
   .workspace-path-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
   .project-field-control { display: grid; grid-template-columns: minmax(0, 1fr) 2.5rem; gap: .5rem; }
   .field-control-slot { display: block; }
-  :global(.pipeline-heading) { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-  .pipeline-version { color: hsl(var(--muted-foreground)); font-size: .875rem; }
+  .pipeline-settings { display: grid; gap: 1rem; border-top: 1px solid hsl(var(--border)); margin-top: 1rem; padding-top: 1rem; }
+  .pipeline-settings-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; color: hsl(var(--foreground)); font-size: var(--ui-text-sm); }
+  .pipeline-settings-heading > span { font-weight: 500; }
+  .pipeline-settings-heading code { color: hsl(var(--muted-foreground)); font-size: var(--ui-text-xs); }
   .pipeline-confirm-action { display: flex; justify-content: center; border-top: 1px solid hsl(var(--border)); margin-top: 1rem; padding-top: 1.15rem; }
   .workspace-path-grid > div { border: 1px solid hsl(var(--border)); border-radius: 5px; background: hsl(var(--surface-subtle)); padding: .65rem .75rem; }
   .workspace-path-grid span, .workspace-path-grid code { display: block; }
@@ -741,8 +755,8 @@
   .input-review-issues { justify-self: stretch; }
   :global(.input-confirm-button) { min-height: 3.5rem; font-size: 1.05rem; }
 
+  .create-stage { min-width: 0; }
   .create-project-action { display: grid; justify-items: center; gap: 1rem; padding-top: .5rem; }
-  .create-project-action, :global(.project-created) { max-width: calc(1440px - var(--rail-width) - 1.5rem); margin-left: calc(var(--rail-width) + 1.5rem); }
   .create-project-issues { width: 100%; min-height: 0; }
   .create-warning { font-size: .86rem; line-height: 1.55; }
   .create-warning ul { padding-left: 1rem; list-style: disc; }
@@ -765,7 +779,6 @@
 
   @media (max-width: 860px) {
     .create-workspace { grid-template-columns: 1fr; }
-    .create-project-action, :global(.project-created) { margin-left: 0; }
     :global(.project-created-content) { grid-template-columns: 1fr; }
   }
 

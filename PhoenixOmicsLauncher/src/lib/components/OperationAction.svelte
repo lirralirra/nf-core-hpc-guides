@@ -34,7 +34,7 @@
 </script>
 
 <Button
-  class={className}
+  class={`${className} ${presentation.complete ? 'operation-complete' : ''}`}
   variant={presentation.variant}
   onclick={onclick}
   disabled={disabled || presentation.busy || (presentation.complete && doneDisabled)}

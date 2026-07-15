@@ -15,7 +15,10 @@ mod result_downloads;
 mod ssh;
 mod templates;
 
-use commands::{environment, fastq, generator, local_r, project_check, project_manifest, slurm, ssh as ssh_cmd, upload};
+use commands::{
+    environment, fastq, generator, local_r, project_check, project_manifest, slurm, ssh as ssh_cmd,
+    upload,
+};
 
 pub fn run() {
     tauri::Builder::default()
@@ -24,13 +27,13 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             fastq::scan_fastq,
             fastq::validate_reference_annotation,
+            fastq::fasta_assembly_size,
             ssh_cmd::list_ssh_aliases,
             ssh_cmd::test_ssh_connection,
             environment::inspect_environment,
             environment::check_shared_environment,
             environment::prepare_environment,
             environment::tail_preparation_log,
-            environment::tail_verification_log,
             generator::generate_project,
             project_manifest::save_project_manifest,
             project_manifest::load_project_manifest,

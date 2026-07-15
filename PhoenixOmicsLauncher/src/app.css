@@ -100,6 +100,13 @@
     font-weight: 550;
   }
 
+  /* Completion is a status, not an unavailable action. Keep it legible even
+     when the button is deliberately disabled to prevent an accidental repeat. */
+  .operation-complete:disabled {
+    opacity: 1;
+    cursor: default;
+  }
+
   .button-action:not(:disabled) {
     position: relative;
     isolation: isolate;

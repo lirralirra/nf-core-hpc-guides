@@ -75,8 +75,11 @@ export interface RnaseqSettings {
 export interface CutAndRunSettings {
   peakCaller: PeakCaller;
   normalisationMode: 'Spikein' | 'RPKM' | 'CPM' | 'BPM' | 'None';
+  /** nf-core `dedup_target_reads`: controls are always deduplicated; targets only when true. */
+  deduplicateTargets: boolean;
   useControl: boolean;
   blacklist: string | null;
+  /** Derived from the validated reference FASTA when MACS2 is selected. */
   effectiveGenomeSize: string | null; // macs_gsize
   spikeinFasta: string | null;
 }
@@ -212,10 +215,6 @@ export interface PipelineEnvironment {
   environmentDir: string;
   message: string;
   jobId: string | null;
-  verificationState: 'not_run' | 'repairing' | 'queued' | 'running' | 'verified' | 'failed';
-  verificationMessage: string;
-  verificationJobId: string | null;
-  verifiedAt: string | null;
   components: EnvironmentComponent[];
   checkedAt: string | null;
 }
@@ -354,7 +353,7 @@ export interface RunStage {
 }
 
 export type LogSource = 'nextflow' | 'slurm_out' | 'slurm_err';
-export type EnvironmentLogSource = 'preparation' | 'verification';
+export type EnvironmentLogSource = 'preparation';
 
 export interface LogTail {
   source: LogSource | EnvironmentLogSource;

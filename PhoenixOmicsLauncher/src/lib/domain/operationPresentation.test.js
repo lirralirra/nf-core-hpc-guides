@@ -12,8 +12,8 @@ test('environment lifecycle has explicit object names and consistent tones', () 
   assert.equal(operationPresentation('environmentCheck', 'done').variant, 'success');
 });
 
-test('pipeline preparation and verification form one clear lifecycle', () => {
-  assert.equal(operationPresentation('pipelinePrepare', 'action').label, 'Prepare & verify pipeline');
+test('pipeline preparation has one clear lifecycle', () => {
+  assert.equal(operationPresentation('pipelinePrepare', 'action').label, 'Prepare pipeline');
   assert.equal(operationPresentation('pipelinePrepare', 'working').label, 'Preparing pipeline');
   assert.equal(operationPresentation('pipelinePrepare', 'done').label, 'Pipeline ready');
 });

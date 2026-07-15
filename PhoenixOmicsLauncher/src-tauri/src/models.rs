@@ -93,6 +93,8 @@ pub struct RnaseqSettings {
 pub struct CutAndRunSettings {
     pub peak_caller: String,
     pub normalisation_mode: String,
+    #[serde(default)]
+    pub deduplicate_targets: bool,
     pub use_control: bool,
     pub blacklist: Option<String>,
     pub effective_genome_size: Option<String>,
@@ -193,6 +195,20 @@ pub struct SubmitResult {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct SubmitJobRequest {
+    pub alias: String,
+    pub remote_project_dir: String,
+    pub pipeline: String,
+    pub stage: String,
+    pub resume: bool,
+    pub resources: Option<RuntimeResources>,
+    pub pilot_sample: Option<String>,
+    pub notification_mode: String,
+    pub notification_email: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RuntimeResources {
     pub cpus: u16,
     pub memory_gb: u16,
@@ -206,9 +222,15 @@ pub struct RuntimeResources {
     pub process_fork_cap: u16,
 }
 
-fn default_max_retries() -> u16 { 10 }
-fn default_memory_budget() -> u16 { 350 }
-fn default_fork_cap() -> u16 { 10 }
+fn default_max_retries() -> u16 {
+    10
+}
+fn default_memory_budget() -> u16 {
+    350
+}
+fn default_fork_cap() -> u16 {
+    10
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -231,10 +253,6 @@ pub struct PipelineEnvironment {
     pub environment_dir: String,
     pub message: String,
     pub job_id: Option<String>,
-    pub verification_state: String,
-    pub verification_message: String,
-    pub verification_job_id: Option<String>,
-    pub verified_at: Option<String>,
     #[serde(default)]
     pub components: Vec<EnvironmentComponent>,
     pub checked_at: Option<String>,

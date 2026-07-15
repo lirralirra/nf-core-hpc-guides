@@ -42,7 +42,10 @@ pub fn pinned_pipeline(id: &str, version: &str) -> AppResult<PipelineSpec> {
 }
 
 pub fn required_nextflow_modules() -> Vec<&'static str> {
-    let mut modules: Vec<_> = PIPELINES.iter().map(|pipeline| pipeline.nextflow_module).collect();
+    let mut modules: Vec<_> = PIPELINES
+        .iter()
+        .map(|pipeline| pipeline.nextflow_module)
+        .collect();
     modules.sort_unstable();
     modules.dedup();
     modules
@@ -54,8 +57,16 @@ mod tests {
 
     #[test]
     fn only_supported_pipelines_and_explicit_versions_are_accepted() {
-        assert_eq!(pinned_pipeline("rnaseq", "3.26.0").unwrap().repo, "nf-core/rnaseq");
-        assert_eq!(pinned_pipeline("cutandrun", "3.2.2").unwrap().nextflow_module, "Nextflow/25.04.3");
+        assert_eq!(
+            pinned_pipeline("rnaseq", "3.26.0").unwrap().repo,
+            "nf-core/rnaseq"
+        );
+        assert_eq!(
+            pinned_pipeline("cutandrun", "3.2.2")
+                .unwrap()
+                .nextflow_module,
+            "Nextflow/25.04.3"
+        );
         assert!(pinned_pipeline("rnaseq", "3.27.0").is_ok());
         assert!(pinned_pipeline("rnaseq", "latest").is_err());
         assert!(pinned_pipeline("unknown", "1.0.0").is_err());
@@ -63,6 +74,9 @@ mod tests {
 
     #[test]
     fn exposes_each_pinned_nextflow_runtime_once() {
-        assert_eq!(required_nextflow_modules(), vec!["Nextflow/25.04.3", "Nextflow/25.10.2"]);
+        assert_eq!(
+            required_nextflow_modules(),
+            vec!["Nextflow/25.04.3", "Nextflow/25.10.2"]
+        );
     }
 }

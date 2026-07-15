@@ -18,8 +18,10 @@ pub fn scan_fastq(folder: String) -> AppResult<FastqScanResult> {
 
     let ext_re = Regex::new(r"(?i)\.(fastq|fq)(\.gz)?$").unwrap();
     // Capture: sample base, read number (1/2), from common conventions.
-    let r1_re = Regex::new(r"(?i)^(?P<s>.+?)([._]R1|_1)([._].*)?\.(fastq|fq)(\.gz)?$").unwrap();
-    let r2_re = Regex::new(r"(?i)^(?P<s>.+?)([._]R2|_2)([._].*)?\.(fastq|fq)(\.gz)?$").unwrap();
+    // Use the last read marker in the stem. Sample names frequently contain `_1` /
+    // `_2` replicate identifiers, while read markers may be followed by a lane or
+    // file-set suffix such as `_001` or `.extra`.
+    let read_marker_re = Regex::new(r"(?i)[._]R?([12])(?:[._]|$)").unwrap();
     let lane_re = Regex::new(r"(?i)[._](L\d{3})$").unwrap();
 
     let mut r1_map: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -56,17 +58,21 @@ pub fn scan_fastq(folder: String) -> AppResult<FastqScanResult> {
             .file_name()
             .map(|n| n.to_string_lossy())
             .unwrap_or_default();
-        if let Some(c) = r1_re.captures(&base) {
-            let sample = clean(&c["s"]);
+        let stem = ext_re.replace(&base, "");
+        let Some(captures) = read_marker_re.captures_iter(&stem).last() else {
+            warnings.push(format!("Unrecognised FASTQ naming (skipped): {name}"));
+            continue;
+        };
+        let marker = captures.get(0).expect("read marker capture");
+        let sample = clean(&stem[..marker.start()]);
+        let read = captures.get(1).expect("read number capture").as_str();
+        if read == "1" {
             r1_map.entry(sample).or_default().push(name.clone());
             if convention.is_none() {
                 convention = Some(detect_convention(&base));
             }
-        } else if let Some(c) = r2_re.captures(&base) {
-            let sample = clean(&c["s"]);
-            r2_map.entry(sample).or_default().push(name.clone());
         } else {
-            warnings.push(format!("Unrecognised FASTQ naming (skipped): {name}"));
+            r2_map.entry(sample).or_default().push(name.clone());
         }
     }
 
@@ -197,7 +203,9 @@ pub fn scan_fastq(folder: String) -> AppResult<FastqScanResult> {
 }
 
 fn file_size(root: &Path, relative: &str) -> Option<u64> {
-    std::fs::metadata(root.join(relative)).ok().map(|metadata| metadata.len())
+    std::fs::metadata(root.join(relative))
+        .ok()
+        .map(|metadata| metadata.len())
 }
 
 /// Validate the selected FASTA and GTF/GFF3 without loading the full genome.
@@ -208,6 +216,90 @@ pub fn validate_reference_annotation(
     annotation: String,
 ) -> ReferenceAnnotationValidation {
     validate_reference_annotation_paths(Some(&reference), Some(&annotation))
+}
+
+/// Count nucleotide bases in an uncompressed FASTA without holding the genome in memory.
+/// This is intentionally separate from structural validation: a full barley genome scan is
+/// only needed when a user selects MACS2 for a custom reference.
+#[tauri::command]
+pub fn fasta_assembly_size(reference: String) -> AppResult<u64> {
+    if reference.trim().is_empty() {
+        return Err(AppError::msg("Choose a reference FASTA."));
+    }
+    if compressed(&reference) {
+        return Err(AppError::msg(
+            "MACS2 genome size requires an uncompressed reference FASTA.",
+        ));
+    }
+    fasta_assembly_size_path(&reference)
+}
+
+pub fn fasta_assembly_size_path(reference: &str) -> AppResult<u64> {
+    let fai_path = format!("{reference}.fai");
+    if let Some(indexed_size) = fasta_index_size(Path::new(&fai_path))? {
+        return Ok(indexed_size);
+    }
+    let file = File::open(reference)
+        .map_err(|error| AppError::msg(format!("Could not read reference FASTA: {error}")))?;
+    let mut saw_header = false;
+    let mut bases = 0_u64;
+    for line in BufReader::new(file).lines() {
+        let line = line
+            .map_err(|error| AppError::msg(format!("Could not read reference FASTA: {error}")))?;
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if trimmed.starts_with('>') {
+            saw_header = true;
+            continue;
+        }
+        if !saw_header {
+            return Err(AppError::msg(
+                "FASTA must begin each sequence with a > header.",
+            ));
+        }
+        if !trimmed
+            .bytes()
+            .all(|base| base.is_ascii_alphabetic() || base == b'*' || base == b'-')
+        {
+            return Err(AppError::msg(
+                "Reference FASTA contains an invalid sequence character.",
+            ));
+        }
+        bases = bases
+            .checked_add(trimmed.len() as u64)
+            .ok_or_else(|| AppError::msg("Reference FASTA is too large to count."))?;
+    }
+    if !saw_header || bases == 0 {
+        return Err(AppError::msg("No FASTA sequences found."));
+    }
+    Ok(bases)
+}
+
+fn fasta_index_size(path: &Path) -> AppResult<Option<u64>> {
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let file = File::open(path)
+        .map_err(|error| AppError::msg(format!("Could not read FASTA index: {error}")))?;
+    let mut bases = 0_u64;
+    let mut records = 0_u64;
+    for line in BufReader::new(file).lines() {
+        let line =
+            line.map_err(|error| AppError::msg(format!("Could not read FASTA index: {error}")))?;
+        let Some(length) = line.split('\t').nth(1) else {
+            return Ok(None);
+        };
+        let Ok(length) = length.parse::<u64>() else {
+            return Ok(None);
+        };
+        bases = bases
+            .checked_add(length)
+            .ok_or_else(|| AppError::msg("Reference FASTA is too large to count."))?;
+        records += 1;
+    }
+    Ok((records > 0 && bases > 0).then_some(bases))
 }
 
 fn validate_reference_annotation_paths(
@@ -446,7 +538,7 @@ fn detect_convention(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{scan_fastq, validate_reference_annotation};
+    use super::{fasta_assembly_size, scan_fastq, validate_reference_annotation};
     use std::fs;
     use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -484,6 +576,34 @@ mod tests {
         assert!(scan.samples.iter().all(|sample| sample.paired));
         assert!(scan.duplicates.is_empty());
         assert!(scan.missing_mates.is_empty());
+        fs::remove_dir_all(dir).expect("remove fixture folder");
+    }
+
+    #[test]
+    fn treats_replicate_identifiers_before_final_read_suffix_as_part_of_the_sample_name() {
+        let dir = fixture_dir("replicate-and-read-identifiers");
+        for sample in [
+            "GFPB_1_ZKDL240012345-1A_HN7V3DSX5_L3",
+            "GFPB_2_ZKDL240012345-1A_HN7V3DSX5_L3",
+        ] {
+            add(&dir, &format!("{sample}_1.fq.gz"));
+            add(&dir, &format!("{sample}_2.fq.gz"));
+        }
+
+        let scan = scan_fastq(dir.to_string_lossy().to_string()).expect("scan fixture");
+        assert_eq!(scan.samples.len(), 2);
+        assert_eq!(
+            scan.samples
+                .iter()
+                .map(|sample| sample.sample.as_str())
+                .collect::<Vec<_>>(),
+            vec![
+                "GFPB_1_ZKDL240012345-1A_HN7V3DSX5_L3",
+                "GFPB_2_ZKDL240012345-1A_HN7V3DSX5_L3",
+            ]
+        );
+        assert!(scan.samples.iter().all(|sample| sample.paired));
+        assert!(scan.duplicates.is_empty());
         fs::remove_dir_all(dir).expect("remove fixture folder");
     }
 
@@ -532,6 +652,37 @@ mod tests {
         assert_eq!(validation.annotation.state, "valid");
         assert_eq!(validation.compatible.state, "valid");
         assert_eq!(validation.compatible.records, Some(1));
+        fs::remove_dir_all(dir).expect("remove fixture folder");
+    }
+
+    #[test]
+    fn counts_reference_bases_without_loading_the_full_fasta() {
+        let dir = fixture_dir("assembly-size");
+        let fasta = dir.join("oat.fa");
+        fs::write(&fasta, ">chr1\nACGT\n>chr2\nAACCGG\n").expect("write FASTA");
+
+        assert_eq!(
+            fasta_assembly_size(fasta.to_string_lossy().to_string()).unwrap(),
+            10
+        );
+        fs::remove_dir_all(dir).expect("remove fixture folder");
+    }
+
+    #[test]
+    fn prefers_a_valid_fasta_index_for_assembly_size() {
+        let dir = fixture_dir("assembly-size-index");
+        let fasta = dir.join("oat.fa");
+        fs::write(&fasta, ">chr1\nACGT\n").expect("write FASTA");
+        fs::write(
+            dir.join("oat.fa.fai"),
+            "chr1\t4\t6\t4\t5\nchr2\t6\t17\t6\t7\n",
+        )
+        .expect("write FAI");
+
+        assert_eq!(
+            fasta_assembly_size(fasta.to_string_lossy().to_string()).unwrap(),
+            10
+        );
         fs::remove_dir_all(dir).expect("remove fixture folder");
     }
 }

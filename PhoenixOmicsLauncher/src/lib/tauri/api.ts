@@ -55,6 +55,11 @@ export async function validateReferenceAnnotation(reference: string, annotation:
   return invoke<ReferenceAnnotationValidation>('validate_reference_annotation', { reference, annotation });
 }
 
+export async function fastaAssemblySize(reference: string): Promise<number> {
+  if (!isTauri()) { await delay(250); return 4_225_577_519; }
+  return invoke<number>('fasta_assembly_size', { reference });
+}
+
 // ---- SSH manager ----
 export async function listSshAliases(): Promise<SshAlias[]> {
   if (!isTauri()) { await delay(200); return mock.mockAliases; }
@@ -102,19 +107,6 @@ export async function tailPreparationLog(alias: string, userId: string, pipeline
     };
   }
   return invoke<LogTail>('tail_preparation_log', { alias, userId, pipeline, version, lines });
-}
-
-export async function tailVerificationLog(alias: string, userId: string, pipeline: PipelineId, version: string, lines = 300): Promise<LogTail> {
-  if (!isTauri()) {
-    await delay(200);
-    return {
-      source: 'verification',
-      path: `/hpcfs/users/${userId}/GingerIsland/environment/bundles/${pipeline}/${version}/logs/verify_coordinator.log`,
-      truncated: false,
-      lines: ['Submitting the offline verification job', 'Testing the fixed pipeline bundle and cached container images']
-    };
-  }
-  return invoke<LogTail>('tail_verification_log', { alias, userId, pipeline, version, lines });
 }
 
 // ---- Project generator ----
@@ -186,7 +178,9 @@ export async function submitJob(
   notificationEmail?: string | null
 ): Promise<SubmitResult> {
   if (!isTauri()) { await delay(500); return mock.mockSubmit(pipeline, stage); }
-  return invoke<SubmitResult>('submit_job', { alias, remoteProjectDir, pipeline, stage, resume, resources, pilotSample, notificationMode, notificationEmail });
+  return invoke<SubmitResult>('submit_job', {
+    request: { alias, remoteProjectDir, pipeline, stage, resume, resources, pilotSample, notificationMode, notificationEmail }
+  });
 }
 
 export async function cancelJob(alias: string, jobId: string): Promise<CancelResult> {

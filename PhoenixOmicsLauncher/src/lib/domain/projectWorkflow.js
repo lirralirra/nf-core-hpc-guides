@@ -110,33 +110,29 @@ export function environmentKey(userId, pipeline, version) {
 }
 
 /**
- * A newly prepared pipeline can run only after its automatic offline
- * verification completes. Older ready bundles predate that field and remain
- * valid instead of being silently broken by an app update.
- * @param {{ state?: unknown, verificationState?: unknown } | null | undefined} environment
+ * A pipeline is runnable once its fixed offline bundle and cache are ready.
+ * @param {{ state?: unknown } | null | undefined} environment
  */
 export function pipelineEnvironmentReady(environment) {
-  if (environment?.state !== 'ready') return false;
-  return !['repairing', 'queued', 'running', 'failed'].includes(String(environment.verificationState ?? 'not_run'));
+  return environment?.state === 'ready';
 }
 
 /**
  * Keep local project progress independent from a reusable HPC environment.
  * The environment only decides whether a submitted job can execute; it never
  * blocks reviewing inputs, creating files locally, or uploading them.
- * @param {{ projectName?: unknown, localProjectReady?: unknown, sshReady?: unknown, destinationConfirmed?: unknown, hpcUploaded?: unknown, environmentState?: unknown, environmentVerificationState?: unknown }} state
+ * @param {{ projectName?: unknown, pipelineConfirmed?: unknown, localProjectReady?: unknown, sshReady?: unknown, destinationConfirmed?: unknown, hpcUploaded?: unknown, environmentState?: unknown }} state
  */
 export function workflowCapabilities(state = {}) {
   const sshReady = Boolean(state.sshReady);
   const destinationConfirmed = Boolean(state.destinationConfirmed);
   const hpcUploaded = Boolean(state.hpcUploaded);
   return {
-    canContinueToInputs: Boolean(String(state.projectName ?? '').trim()),
+    canContinueToInputs: Boolean(String(state.projectName ?? '').trim()) && Boolean(state.pipelineConfirmed),
     canUpload: Boolean(state.localProjectReady) && sshReady && destinationConfirmed,
     canOpenRun: hpcUploaded,
     canExecuteRun: hpcUploaded && sshReady && pipelineEnvironmentReady({
-      state: state.environmentState,
-      verificationState: state.environmentVerificationState
+      state: state.environmentState
     })
   };
 }
@@ -156,9 +152,10 @@ export function projectProgress(record = {}) {
   if (lifecycle === 'failed') return { key: 'failed', label: 'Action required', route: '/monitor', tone: 'destructive' };
   if (lifecycle === 'cancelled') return { key: 'stopped', label: 'Stopped', route: '/monitor', tone: 'secondary' };
   if (record.hpcPrepared) return { key: 'ready_to_run', label: 'Ready to run', route: '/monitor', tone: 'success' };
-  if (record.generatedDir) return { key: 'ready_to_upload', label: 'Ready to upload', route: '/?open=1', tone: 'secondary' };
-  if (record.pipelineSettingsConfirmed) return { key: 'configured', label: 'Ready to create', route: '/?open=1', tone: 'secondary' };
+  if (record.generatedDir) return { key: 'ready_to_upload', label: 'Ready to upload', route: '/?open=1&step=create', tone: 'secondary' };
+  if (record.inputValidationConfirmed && record.pipelineSettingsConfirmed) return { key: 'ready_to_create', label: 'Ready to create', route: '/?open=1&step=create', tone: 'secondary' };
   if (record.inputValidationConfirmed) return { key: 'inputs_ready', label: 'Inputs ready', route: '/?open=1', tone: 'secondary' };
+  if (record.pipelineSettingsConfirmed) return { key: 'setup_ready', label: 'Ready to validate inputs', route: '/?open=1&step=inputs', tone: 'secondary' };
   if (record.scan) return { key: 'inputs_review', label: 'Review inputs', route: '/?open=1', tone: 'secondary' };
   return { key: 'draft', label: 'Draft', route: '/?open=1', tone: 'secondary' };
 }

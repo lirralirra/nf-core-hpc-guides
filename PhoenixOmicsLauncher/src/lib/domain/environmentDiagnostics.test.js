@@ -6,7 +6,7 @@ test('preparation diagnostics distinguish user-actionable infrastructure failure
   assert.equal(diagnoseEnvironment(['No space left on device']).title, 'Phoenix storage is unavailable');
   assert.equal(diagnoseEnvironment(['curl: connection reset']).title, 'The offline pipeline download did not complete');
   assert.equal(diagnoseEnvironment(['Permission denied']).title, 'Phoenix permissions blocked preparation');
-  assert.equal(diagnoseEnvironment(['unexpected output'], 'verification').title, 'Pipeline verification stopped');
+  assert.equal(diagnoseEnvironment(['unexpected output']).title, 'Pipeline preparation stopped');
 });
 
 test('support report is compact and redacts obvious credentials', () => {

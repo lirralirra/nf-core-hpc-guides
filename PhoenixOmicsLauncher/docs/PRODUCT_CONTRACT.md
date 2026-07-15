@@ -1,6 +1,6 @@
 # Ginger Island Product Contract
 
-本文档记录 Ginger Island 不得因局部修改而意外改变的产品规则。最新的用户明确要求优先；有意修改本契约时，必须同步更新 `DECISIONS.md` 和回归测试。
+本文档记录 Ginger Island 不得因局部修改而意外改变的产品规则。最新的用户明确要求优先；有意修改本契约时，必须同步更新 `DECISIONS.md` 和回归测试。运行中发现的故障类别、自动处理边界与用户操作记录在 `RUNTIME_TROUBLESHOOTING.md`，每次端到端测试发现新问题时必须同步更新。发布前必须满足 `DELIVERY_ACCEPTANCE.md`，其中的端到端记录不得把进行中项目写为完成。
 
 ## 规则级别
 
@@ -13,7 +13,7 @@
 ### 1. 项目创建与 SSH
 
 - Project 首先创建在用户选择的 local parent folder；这是真实、完整的 local project，不是临时 draft。
-- SSH 未验证时，用户仍可完成 Setup、Inputs validation、Configure pipeline 和 Create project。
+- SSH 未验证时，用户仍可完成 Setup（含 pipeline settings confirmation）、Inputs validation 和 Create project。
 - SSH 未验证时，Create project 显示非阻塞提醒；Upload、Run 和 remote sync 必须明确不可用并说明原因。
 - 已存在的 local project 可以离线查看和修改，连接恢复后再同步到同一个 `/hpcfs` project。
 - Pipeline preparation、Pilot run、Full run、Resume 和 Stop 等远程操作在 SSH 不可用时不得假装成功；界面必须说明阻塞原因。
@@ -45,21 +45,24 @@
 
 ### 4. Pipeline 配置
 
-- Pipeline settings 必须始终可见，不通过 Hide settings 隐藏主要设置。
+- Pipeline settings 必须始终可见，直接位于 Project setup 的 Choose analysis 下方，不通过 Hide settings 或独立 Configure 页面隐藏主要设置。
 - 修改任何会改变运行结果的 pipeline setting 后，旧的 pipeline confirmation 必须失效。
 - 已确认的 inputs 和 settings 必须准确写入生成的项目文件，不能只保存在前端状态中。
 - 当前只准备和运行 RNA-seq 3.26.0 与 CUT&RUN 3.2.2；未来 pipeline 不在 Prerequisites 中显示。
-- UI 只展示一个属于当前 Phoenix user 的 `HPC environment`。该区检查所有受支持 pipeline 所需的固定 Nextflow modules、Apptainer 与 nf-core tools，并显示检测到的版本；container images、workflow/config bundle 和 verification 状态属于按 `pipeline + pinned version` 隔离的 Pipeline environment，可跨项目复用，不属于某个 project attempt。
-- Environment 未 Ready 时，全局只显示一个一致的可点击状态 band，并导航到 Prerequisites；Check environment 与 Prepare & verify pipeline 只在 Prerequisites 中出现。用户可以不执行并继续创建 Local project，但 Pilot/Full run 必须阻止提交，且不得暗中触发准备。
-- Environment 仅决定远程 job 能否实际执行；不得阻塞 Setup、Inputs validation、Configure pipeline、Local create 或 Upload。
+- UI 只展示一个属于当前 Phoenix user 的 `HPC environment`。该区检查所有受支持 pipeline 所需的固定 Nextflow modules、Apptainer 与 nf-core tools，并显示检测到的版本；container images 与 workflow/config bundle 属于按 `pipeline + pinned version` 隔离的 Pipeline environment，可跨项目复用，不属于某个 project attempt。
+- Environment 未 Ready 时，全局只显示一个一致的可点击状态 band，并导航到 Prerequisites；Check environment 与 Prepare pipeline 只在 Prerequisites 中出现。用户可以不执行并继续创建 Local project，但 Pilot/Full run 必须阻止提交，且不得暗中触发准备。
+- Environment 仅决定远程 job 能否实际执行；不得阻塞 Setup、Inputs validation、Local create 或 Upload。
 - Prepare pipeline 只在登录节点使用官方 `nf-core pipelines download` 下载固定版本的 workflow、configs 和 Apptainer image cache；可以使用 `-preview`，但不得启动 nf-core task 或运行 sample。
-- `Prepare & verify pipeline` 是唯一用户可见 pipeline action：登录节点先准备固定离线 bundle/config/image cache，随后自动在 SLURM 上使用 nf-core test profile 的小型测试数据验证 pipeline、plugin、Apptainer 和 image cache。
-- Verify 不使用用户 project sample；真实输入和资源验证属于 Pilot run。
-- Prepare pipeline 所需镜像数量不设人为上限；下载完成的 cache 必须复用。验证阶段不下载或修复依赖；验证失败后再次执行 Prepare & verify 会安全重用 cache 并重新准备当前 bundle。
-- 一次成功的 pipeline verification 是按 Phoenix user、pipeline 和固定 version 复用的记录，并保存远端 verified time。该 key 的后续项目和后续 run 不自动重新 Check environment 或 Verify pipeline；用户可在 Prerequisites 手动刷新状态。新 version 是独立、未验证的 bundle，用户自行选择是否 Prepare & verify。
-- Verify 遇到未知错误、quota/space 或权限错误立即停止；不得猜测性修改、删除 cache 或宣称修复成功。
-- Verify 的详细自动诊断不进入 project history，只保存可复用 environment 的最终状态和远端日志。
+- `Prepare pipeline` 是唯一用户可见 pipeline action：在登录节点下载固定离线 bundle/config/image cache，并以 `nextflow -offline -preview` 验证本地 workflow/config 可解析；不得提交 nf-core test profile 到计算节点，因为其默认测试输入是网络 URL。
+- 真实输入、容器执行和资源验证属于 Project-level Check project 或可选 Pilot run。
+- Prepare pipeline 所需镜像数量不设人为上限；下载完成的 cache 必须复用。未知、quota/space 或权限错误立即停止；不得猜测性修改、删除 cache 或宣称修复成功。
+- 一次成功的 pipeline preparation 按 Phoenix user、pipeline 和固定 version 复用。后续项目不自动重复准备；用户可在 Prerequisites 手动刷新状态。新 version 是独立 bundle，用户自行选择是否 Prepare pipeline。
+- 准备的详细自动诊断不进入 project history，只保存可复用 environment 的最终状态和固定 preparation log。
 - Environment UI 必须先显示共享 HPC runtime，再显示固定版本的 pipeline bundles；不得在 HPC environment 中显示 image preparation，也不得把每个 pipeline 伪装成完全独立的 HPC environment。Prepare pipeline 进行时显示 workflow/config/image 的当前检查或下载项。
+- CUT&RUN 默认使用 CPM，且无 spike-in FASTA 时不得阻塞。只有用户明确选择 Spike-in normalisation 才要求匹配的 spike-in FASTA。
+- CUT&RUN duplicate handling 必须明确记录为 `controls only`（nf-core 默认）或 `targets + controls`（生成 `dedup_target_reads: true`）；不得自动改变 target deduplication。
+- CUT&RUN 选择 MACS2 时，App 从已验证、未压缩的 reference FASTA 计算并写入 `macs_gsize`。UI 使用 `MACS2 genome size`，不要求研究者另行寻找 effective genome size；该数值是 assembly-length estimate，不声称为 mappability-adjusted effective size。
+- 生成的 CUT&RUN config 必须对 annotation BED 与 BAM index 使用 CSI（`tabix -C`、`samtools index -c`），以支持大于 TBI 512 Mb 坐标上限的大型植物染色体；该兼容规则不改变用户的科学 settings。
 
 ### 5. 项目文件与复现
 
@@ -71,6 +74,7 @@
 - 运行期间产生的有效配置变化和轻量结果可从 `/hpcfs` 同步回同一个 Local project，并保留 change/attempt record。
 - FASTQ、BAM、Nextflow `work/`、container images 和 pipeline runtime 不作为普通 project sync 内容下载到 Local。
 - Results 页面先检查远端实际存在的输出组和大小。默认只选择轻量、可复现的 reports/run metadata、result tables 和（存在时）peak calls；coverage tracks 与 BAM/CRAM alignments 必须由用户明确勾选后才会下载。
+- CUT&RUN 的 Project report 必须标明此 project 的 target duplicate handling；当下载到 target dedup flagstats 时，按 sample 显示 `deduplicated fragments`（paired-end total reads / 2），不得用含义含混的 `unique reads` 混合 read、pair 与 fragment。
 - 运行时修复、资源调整和 Resume 属于新的 run attempt，不要求复制整个科学项目。
 
 ### 6. 运行与修复
@@ -110,9 +114,11 @@
 
 ### 8. Phoenix Offline Boundary
 
-- 所有提交到 Phoenix SLURM 计算节点的 Nextflow 命令必须同时设置 `NXF_OFFLINE=true` 并使用 `-offline`，包括自动 verification、Pilot、Full run、Resume 和 Restart。
+- 所有提交到 Phoenix SLURM 计算节点的 Nextflow 命令必须同时设置 `NXF_OFFLINE=true` 并使用 `-offline`，包括 Pilot、Full run、Resume 和 Restart。
+- 每个 SLURM 脚本必须以 `SLURM_SUBMIT_DIR` 解析项目根目录；不得依赖 `$0`，因为 Slurm 会从临时 spool 路径执行 batch script。
 - 不得让计算节点下载 pipeline、Nextflow plugin 或远端 nf-core config；这些依赖必须先存在于对应用户、pipeline、固定版本的 environment cache 中。
-- `Prepare pipeline` 只在登录节点执行。首次准备使用官方 `nf-core pipelines download` 拉取固定版本 workflow、configs、必要 plugin 与 Apptainer images；完成后，计算节点运行一律使用该 cache 离线执行。
+- `Prepare pipeline` 只在登录节点执行。首次准备使用官方 `nf-core pipelines download` 拉取固定版本 workflow、configs、必要 plugin 与 Apptainer images；随后从固定 workflow 建立该 bundle 的 required-image manifest，并补齐、校验清单中的每张镜像。
+- `Pipeline ready` 必须同时代表固定 workflow、required-image manifest 和清单中每张 Apptainer image 都存在。不得仅因共享 cache 中存在任意镜像而显示 Ready。
 - 若登录节点也不可联网，App 必须报告环境无法准备，并要求管理员预装或用户提供已缓存的固定版本依赖；不得在计算节点尝试联网作为替代。
 
 ### 9. UI
@@ -129,7 +135,7 @@
 - 首页不显示 SSH 或 Environment 准备提醒；其他 workflow/management 页面在 Environment 未 Ready 时只显示一个浅色、整条可点击的 `Environment not ready · Go to Prerequisites` band。
 - Prerequisites 页面也不显示 Environment band，因为该页面本身就是环境处理目标；band 只出现在其他 workflow/management 页面并保持内容居中。
 - Desktop App 启动始终进入 Recent projects 首页；只有显式 New project 或 Open project 才进入 Project setup。
-- Project setup 分为 Choose analysis、Project info 和 Email notification 三个独立区块。默认通知邮箱来自已检测 Phoenix user，例如 `a1234567@adelaide.edu.au`。
+- Project setup 分为 Choose analysis（紧跟 pipeline settings confirmation）、Project info 和 Email notification 三个独立区块。Inputs validation 确认后进入独立的 Create project 阶段，其中依次提供 Local create 和 Upload to HPC。默认通知邮箱来自已检测 Phoenix user，例如 `a1234567@adelaide.edu.au`。
 - Notification mode 支持 action required + complete、action only、complete only 和 none。通知在任意阶段可改，影响未来 Pilot/Full/Resume 提交，不追溯修改已经提交的 SLURM job，也不使 scientific inputs/settings 失效。
 - 项目管理一级表格显示 project、pipeline/version、sample 数、状态、HPC 状态和更新时间；选中项目详情显示 reference、annotation、关键设置、HPC folder、最近资源、attempt 和 report 状态。
 - 项目状态必须使用共享规则和研究者可理解的标签，例如 `Ready to upload`、`Ready to run`、`Running`、`Action required` 和 `Completed`；不能把尚未运行的项目笼统显示为 `Ready`。

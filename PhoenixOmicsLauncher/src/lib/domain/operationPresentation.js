@@ -5,7 +5,7 @@
  */
 export const operationCopy = {
   environmentCheck: ['Check environment', 'Checking environment', 'Environment ready'],
-  pipelinePrepare: ['Prepare & verify pipeline', 'Preparing pipeline', 'Pipeline ready'],
+  pipelinePrepare: ['Prepare pipeline', 'Preparing pipeline', 'Pipeline ready'],
   sshConnect: ['Test SSH & detect account', 'Testing SSH & detecting account', 'Connected'],
   folderScan: ['Scan folder', 'Scanning folder', 'Folder scanned'],
   inputValidate: ['Validate files & generate samplesheet', 'Validating files & generating samplesheet', 'Files validated & samplesheet generated'],

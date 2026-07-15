@@ -4,6 +4,10 @@ use crate::pipelines;
 use crate::ssh;
 use regex::Regex;
 
+/// Bump when required-image discovery semantics change. Existing bundles then
+/// return to Prepare pipeline rather than being trusted with a stale manifest.
+const REQUIRED_IMAGE_MANIFEST_SCHEMA: u8 = 2;
+
 #[tauri::command]
 pub async fn check_shared_environment(
     alias: String,
@@ -69,11 +73,13 @@ fn parse_shared_environment_status(user_id: &str, output: &str) -> SharedEnviron
         .lines()
         .filter_map(|line| {
             let fields: Vec<&str> = line.split('\t').collect();
-            (fields.first() == Some(&"GI_SHARED") && fields.len() >= 5).then(|| EnvironmentComponent {
-                id: fields[1].trim().to_string(),
-                label: fields[2].trim().to_string(),
-                state: fields[3].trim().to_string(),
-                message: fields[4..].join("\t").trim().to_string(),
+            (fields.first() == Some(&"GI_SHARED") && fields.len() >= 5).then(|| {
+                EnvironmentComponent {
+                    id: fields[1].trim().to_string(),
+                    label: fields[2].trim().to_string(),
+                    state: fields[3].trim().to_string(),
+                    message: fields[4..].join("\t").trim().to_string(),
+                }
             })
         })
         .collect();
@@ -107,20 +113,49 @@ pub fn inspect_environment(
     version: String,
 ) -> AppResult<PipelineEnvironment> {
     let (key, root, dir, repo, nextflow_module) = environment_parts(&user_id, &pipeline, &version)?;
-    let root_quoted = shell_quote(&root);
-    let quoted = shell_quote(&dir);
-    let output = ssh::run_ssh_read(
-        &alias,
-        &format!(
-            r#"
+    let output = ssh::run_ssh_read(&alias, &inspection_script(&root, &dir))?;
+    let (state, job_id, components) =
+        parse_environment_status(&output, &repo, &version, &nextflow_module);
+    let message = environment_message(&state, &components);
+    Ok(PipelineEnvironment {
+        key,
+        user_id,
+        pipeline,
+        version,
+        state,
+        environment_dir: dir,
+        message,
+        job_id,
+        components,
+        checked_at: Some(now()),
+    })
+}
+
+fn inspection_script(root: &str, dir: &str) -> String {
+    let root_quoted = shell_quote(root);
+    let dir_quoted = shell_quote(dir);
+    format!(
+        r#"
 root={root_quoted}
-dir={quoted}
+dir={dir_quoted}
 state=unknown
 job_id=""
 workflow_dir=$(cat "$dir/workflow.path" 2>/dev/null || true)
 case "$workflow_dir" in "$dir"/offline_bundle/*) ;; *) workflow_dir="";; esac
+image_manifest="$dir/required-images.tsv"
+image_manifest_schema="$dir/required-images.schema"
+images_ready=false
+if test "$(cat "$image_manifest_schema" 2>/dev/null || true)" = "{manifest_schema}" && test -s "$image_manifest"; then
+  images_ready=true
+  while IFS="$(printf '\t')" read -r image_ref image_name; do
+    if test -z "$image_ref" || test -z "$image_name" || ! test -s "$root/cache/apptainer/$image_name"; then
+      images_ready=false
+      break
+    fi
+  done < "$image_manifest"
+fi
 if test -f "$dir/.ready"; then
-  if test -n "$workflow_dir" && test -f "$workflow_dir/nextflow.config" && find "$root/cache/apptainer" -type f -size +0c -print -quit 2>/dev/null | grep -q .; then
+  if test -n "$workflow_dir" && test -f "$workflow_dir/nextflow.config" && test "$images_ready" = true; then
     state=ready
   else
     state=needs_preparation
@@ -156,80 +191,9 @@ if test -f "$dir/status.tsv"; then
   fi
 fi
 if test -f "$dir/logs/prepare.log"; then tail -n 4 "$dir/logs/prepare.log" | sed 's/^/GI_LOG\t/'; fi
-verification_state=not_run
-verification_message='Pipeline not verified'
-verification_job_id=""
-verified_at=""
-if test -f "$dir/verification/status.tsv"; then
-  IFS=$(printf '\t') read -r verification_state verification_message verification_job_id verification_attempt < "$dir/verification/status.tsv"
-elif test -f "$dir/verification/coordinator.pid"; then
-  verification_state=queued
-  verification_message='Verifying pipeline'
-elif test -f "$dir/.smoke.failed"; then
-  verification_state=failed
-  verification_message='Pipeline verification stopped'
-fi
-if test -f "$dir/verification/verified"; then
-  verified_at=$(tr -d '\r\n' < "$dir/verification/verified" 2>/dev/null || true)
-fi
-case "$verification_state" in
-  repairing|queued|running)
-    case "$verification_job_id" in *[!0-9]*|'') verification_job_id="";; esac
-    if test -n "$verification_job_id"; then
-      queue_state=$(squeue -h -j "$verification_job_id" -o '%T' 2>/dev/null | awk 'NF {{print $1; exit}}')
-      if printf '%s' "$queue_state" | grep -q 'RUNNING\|COMPLETING'; then
-        verification_state=running
-        verification_message='Testing offline pipeline and images'
-      elif test -n "$queue_state"; then
-        verification_state=queued
-        verification_message='Verifying pipeline'
-      else
-        account_state=$(sacct -j "$verification_job_id" -n -X -o State 2>/dev/null | awk 'NF {{print $1; exit}}')
-        if printf '%s' "$account_state" | grep -q '^COMPLETED'; then
-          verification_state=verified
-          verification_message='Pipeline verified offline'
-        elif printf '%s' "$account_state" | grep -q 'PENDING\|RUNNING\|CONFIGURING'; then
-          verification_state=queued
-          verification_message='Verifying pipeline'
-        else
-          verification_state=failed
-          verification_message='Pipeline verification stopped; review verification log'
-        fi
-      fi
-    else
-      coordinator_pid=$(tr -d '[:space:]' < "$dir/verification/coordinator.pid" 2>/dev/null || true)
-      case "$coordinator_pid" in *[!0-9]*|'') coordinator_pid="";; esac
-      coordinator_args=$(ps -p "$coordinator_pid" -o args= 2>/dev/null || true)
-      if ! test -n "$coordinator_pid" || ! kill -0 "$coordinator_pid" 2>/dev/null || ! printf '%s' "$coordinator_args" | grep -q 'verify.sh'; then
-        verification_state=failed
-        verification_message='Pipeline verification coordinator stopped'
-      fi
-    fi
-    ;;
-esac
-printf 'GI_VERIFICATION\t%s\t%s\t%s\t%s\n' "$verification_state" "$verification_message" "$verification_job_id" "$verified_at"
-"#
-        ),
-    )?;
-    let (state, job_id, verification_state, verification_message, verification_job_id, verified_at, components) =
-        parse_environment_status(&output, &repo, &version, &nextflow_module);
-    let message = environment_message(&state, &components);
-    Ok(PipelineEnvironment {
-        key,
-        user_id,
-        pipeline,
-        version,
-        state,
-        environment_dir: dir,
-        message,
-        job_id,
-        verification_state,
-        verification_message,
-        verification_job_id,
-        verified_at,
-        components,
-        checked_at: Some(now()),
-    })
+"#,
+        manifest_schema = REQUIRED_IMAGE_MANIFEST_SCHEMA
+    )
 }
 
 #[tauri::command]
@@ -245,10 +209,10 @@ pub fn prepare_environment(
         pipeline.clone(),
         version.clone(),
     )?;
-    if existing.state == "preparing" || matches!(existing.verification_state.as_str(), "repairing" | "queued" | "running") {
+    if existing.state == "preparing" {
         return Ok(existing);
     }
-    if existing.state == "ready" && existing.verification_state != "failed" {
+    if existing.state == "ready" {
         return Ok(existing);
     }
     let (key, root, dir, repo, nextflow_module) = environment_parts(&user_id, &pipeline, &version)?;
@@ -259,25 +223,15 @@ pub fn prepare_environment(
         &format!("cat > {quoted}/prepare.sh && chmod 700 {quoted}/prepare.sh"),
         &preparation_script(&root, &dir, &repo, &version, &nextflow_module),
     )?;
-    ssh::run_ssh_with_stdin(
-        &alias,
-        &format!("cat > {quoted}/verify.sbatch && chmod 700 {quoted}/verify.sbatch"),
-        &verification_job_script(&root, &dir, &nextflow_module),
-    )?;
-    ssh::run_ssh_with_stdin(
-        &alias,
-        &format!("cat > {quoted}/verify.sh && chmod 700 {quoted}/verify.sh"),
-        &verification_coordinator_script(&root, &dir, &nextflow_module),
-    )?;
     let started = ssh::run_ssh(
         &alias,
         &format!(
-            "cd {quoted} && rm -f .ready .failed .pid .job verification/status.tsv verification/coordinator.pid .smoke.ready .smoke.failed .smoke.job && date -Iseconds > .started && if command -v setsid >/dev/null 2>&1; then nohup setsid bash -lc '(source ./prepare.sh) && echo $$ > verification/coordinator.pid && source ./verify.sh' </dev/null > logs/verify_coordinator.log 2>&1 & else nohup bash -lc '(source ./prepare.sh) && echo $$ > verification/coordinator.pid && source ./verify.sh' </dev/null > logs/verify_coordinator.log 2>&1 & fi; echo $! > .pid; cat .pid"
+            "cd {quoted} && rm -f .ready .failed .pid .job && date -Iseconds > .started && if command -v setsid >/dev/null 2>&1; then nohup setsid bash -lc 'source ./prepare.sh' </dev/null > logs/prepare_coordinator.log 2>&1 & else nohup bash -lc 'source ./prepare.sh' </dev/null > logs/prepare_coordinator.log 2>&1 & fi; echo $! > .pid; cat .pid"
         ),
     )?;
     let job_id = Regex::new(r"^(\d+)$")
         .unwrap()
-        .captures(&started.trim())
+        .captures(started.trim())
         .and_then(|capture| capture.get(1))
         .map(|value| value.as_str())
         .ok_or_else(|| {
@@ -294,10 +248,6 @@ pub fn prepare_environment(
         environment_dir: dir,
         message: format!("Preparing pipeline on the Phoenix login node ({job_id})"),
         job_id: Some(job_id.to_string()),
-        verification_state: "queued".into(),
-        verification_message: "Verification will start after preparation".into(),
-        verification_job_id: None,
-        verified_at: None,
         components: default_components("preparing", &repo, &version, &nextflow_module),
         checked_at: Some(now()),
     })
@@ -321,46 +271,6 @@ pub fn tail_preparation_log(
     let collected: Vec<String> = output.lines().map(str::to_string).collect();
     Ok(LogTail {
         source: "preparation".into(),
-        path,
-        truncated: collected.len() as u32 >= limit,
-        lines: collected,
-    })
-}
-
-#[tauri::command]
-pub fn tail_verification_log(
-    alias: String,
-    user_id: String,
-    pipeline: String,
-    version: String,
-    lines: u32,
-) -> AppResult<LogTail> {
-    let (_, _, dir, _, _) = environment_parts(&user_id, &pipeline, &version)?;
-    let quoted = shell_quote(&dir);
-    let limit = lines.clamp(20, 1_000);
-    let output = ssh::run_ssh_read(
-        &alias,
-        &format!(
-            r#"dir={quoted}
-path="$dir/logs/verify_coordinator.log"
-if test -f "$dir/verification/status.tsv"; then
-  job_id=$(awk -F '\t' 'NR == 1 {{print $3; exit}}' "$dir/verification/status.tsv" 2>/dev/null || true)
-  case "$job_id" in *[!0-9]*|'') ;; *) candidate="$dir/logs/verify_${{job_id}}.log"; test -f "$candidate" && path="$candidate";; esac
-fi
-printf 'GI_LOG_PATH\t%s\n' "$path"
-if test -f "$path"; then tail -n {limit} "$path"; fi"#,
-        ),
-    )?;
-    let mut lines = output.lines();
-    let path = lines
-        .next()
-        .and_then(|line| line.strip_prefix("GI_LOG_PATH\t"))
-        .filter(|value| value.starts_with(&format!("{dir}/logs/")))
-        .map(str::to_string)
-        .unwrap_or_else(|| format!("{dir}/logs/verify_coordinator.log"));
-    let collected: Vec<String> = lines.map(str::to_string).collect();
-    Ok(LogTail {
-        source: "verification".into(),
         path,
         truncated: collected.len() as u32 >= limit,
         lines: collected,
@@ -392,14 +302,20 @@ fn environment_parts(
     ))
 }
 
-fn preparation_script(root: &str, dir: &str, repo: &str, version: &str, nextflow_module: &str) -> String {
+fn preparation_script(
+    root: &str,
+    dir: &str,
+    repo: &str,
+    version: &str,
+    nextflow_module: &str,
+) -> String {
     format!(
         r#"#!/usr/bin/env bash
 set -euo pipefail
 ENV_ROOT='{root}'
 ENV_DIR='{dir}'
 cd "$ENV_DIR"
-mkdir -p "$ENV_ROOT/cache/nextflow" "$ENV_ROOT/cache/apptainer" work logs reports tmp verification offline_bundle
+mkdir -p "$ENV_ROOT/cache/nextflow" "$ENV_ROOT/cache/apptainer" work logs reports tmp preview offline_bundle
 runtime_state=queued
 runtime_message='Waiting for Python, {nextflow_module}, and Apptainer'
 pipeline_state=queued
@@ -469,122 +385,60 @@ workflow_dir=$(dirname "$workflow_main")
 case "$workflow_dir" in "$ENV_DIR"/offline_bundle/*) ;; *) false;; esac
 test -f "$workflow_dir/nextflow.config"
 printf '%s\n' "$workflow_dir" > "$ENV_DIR/workflow.path"
-nextflow run "$workflow_dir" -offline -profile test,apptainer -preview --outdir "$ENV_DIR/verification/preview" -work-dir "$ENV_DIR/verification/preview-work"
+nextflow run "$workflow_dir" -offline -profile test,apptainer -preview --outdir "$ENV_DIR/preview/outdir" -work-dir "$ENV_DIR/preview/work"
 pipeline_state=ready
 pipeline_message='{repo} {version} offline workflow and configs ready'
 current_component=containers
+image_sources="$ENV_DIR/required-image-sources.txt"
+image_manifest="$ENV_DIR/required-images.tsv"
+{{
+  grep -RhoE '(quay\.io|ghcr\.io|docker\.io|biocontainers)/[A-Za-z0-9._/@:+-]+' "$workflow_dir" --include='*.nf' --include='*.config' 2>/dev/null || true
+  grep -RhoE "['\"][A-Za-z0-9._-]+/[A-Za-z0-9._/@+-]*:[A-Za-z0-9._@+-]+['\"]" "$workflow_dir" --include='*.nf' --include='*.config' 2>/dev/null || true
+}} | sed -E "s#^['\"]##; s#['\"]\$##; s#^biocontainers/#quay.io/biocontainers/#" \
+  | sort -u > "$image_sources"
+: > "$image_manifest"
+while IFS= read -r source_image; do
+  test -n "$source_image" || continue
+  case "$source_image" in
+    docker://*) image_ref="$source_image";;
+    quay.io/*|ghcr.io/*|docker.io/*) image_ref="docker://$source_image";;
+    */*) image_ref="docker://quay.io/$source_image";;
+    *) continue;;
+  esac
+  cache_source="$(printf '%s' "$image_ref" | sed 's#^docker://##')"
+  image_name="$(printf '%s' "$cache_source" | sed -E 's#[/:]#-#g').img"
+  printf '%s\t%s\n' "$image_ref" "$image_name" >> "$image_manifest"
+done < "$image_sources"
+sort -u "$image_manifest" -o "$image_manifest"
+required_count="$(wc -l < "$image_manifest" | tr -d ' ')"
+if test "$required_count" -eq 0; then
+  containers_state=failed
+  containers_message='No required container images were discovered in the fixed workflow'
+  write_status
+  false
+fi
+completed_count=0
+while IFS="$(printf '\t')" read -r image_ref image_name; do
+  image_path="$ENV_ROOT/cache/apptainer/$image_name"
+  if test -s "$image_path" && apptainer inspect "$image_path" >/dev/null 2>&1; then
+    completed_count=$((completed_count + 1))
+  else
+    containers_message="Caching required image $((completed_count + 1))/$required_count: $image_name"
+    write_status
+    apptainer pull "$image_path" "$image_ref"
+    apptainer inspect "$image_path" >/dev/null
+    completed_count=$((completed_count + 1))
+  fi
+done < "$image_manifest"
+printf '%s\n' '{manifest_schema}' > "$ENV_DIR/required-images.schema"
 containers_state=ready
-containers_message="$(find "$ENV_ROOT/cache/apptainer" -type f -size +0c 2>/dev/null | wc -l | tr -d ' ') shared images cached ($(du -sh "$ENV_ROOT/cache/apptainer" | awk '{{print $1}}'))"
+containers_message="$required_count required images verified ($(du -sh "$ENV_ROOT/cache/apptainer" | awk '{{print $1}}') shared cache)"
 write_status
 date -Iseconds > .ready
 rm -f .failed .pid .heartbeat
 "#,
-        nextflow_module = nextflow_module
-    )
-}
-
-fn verification_job_script(root: &str, dir: &str, nextflow_module: &str) -> String {
-    format!(
-        r##"#!/usr/bin/env bash
-#SBATCH --job-name=GI_verify
-#SBATCH --ntasks=1
-#SBATCH --cpus-per-task=1
-#SBATCH --mem=8GB
-#SBATCH --time=08:00:00
-#SBATCH -p batch
-#SBATCH --mail-type=NONE
-#SBATCH --output={dir}/logs/verify_%j.log
-#SBATCH --error={dir}/logs/verify_%j.log
-set -euo pipefail
-ENV_ROOT='{root}'
-ENV_DIR='{dir}'
-cd "$ENV_DIR"
-mkdir -p verification/work verification/results logs tmp
-module purge 2>/dev/null || true
-module load {nextflow_module}
-module load Apptainer/1.2.5-GCCcore-12.3.0
-export NXF_OPTS='-Xms1g -Xmx4g'
-export NXF_OFFLINE='true'
-export NXF_HOME="$ENV_ROOT/cache/nextflow"
-export NXF_APPTAINER_CACHEDIR="$ENV_ROOT/cache/apptainer"
-export NXF_SINGULARITY_CACHEDIR="$ENV_ROOT/cache/apptainer"
-export APPTAINER_CACHEDIR="$ENV_ROOT/cache/apptainer"
-export TMPDIR="$ENV_DIR/tmp"
-PIPELINE_WORKFLOW=$(cat "$ENV_DIR/workflow.path" 2>/dev/null || true)
-case "$PIPELINE_WORKFLOW" in "$ENV_DIR"/offline_bundle/*) ;; *) echo 'Invalid offline workflow path' >&2; exit 1;; esac
-cat > "$ENV_DIR/verification/nextflow.config" <<'CONFIG'
-process.executor = 'slurm'
-process.queue = 'batch'
-CONFIG
-nextflow run "$PIPELINE_WORKFLOW" -offline -profile test,apptainer -c "$ENV_DIR/verification/nextflow.config" --outdir "$ENV_DIR/verification/results" -work-dir "$ENV_DIR/verification/work" -resume
-"##,
-        nextflow_module = nextflow_module
-    )
-}
-
-fn verification_coordinator_script(root: &str, dir: &str, nextflow_module: &str) -> String {
-    format!(
-        r#"#!/usr/bin/env bash
-set -uo pipefail
-ENV_ROOT='{root}'
-ENV_DIR='{dir}'
-cd "$ENV_DIR"
-mkdir -p verification logs "$ENV_ROOT/cache/nextflow" "$ENV_ROOT/cache/apptainer" tmp
-STATUS_FILE="$ENV_DIR/verification/status.tsv"
-write_status() {{
-  printf '%s\t%s\t%s\t%s\n' "$1" "$2" "${{3:-}}" "${{4:-0}}" > "$STATUS_FILE"
-}}
-stop_verification() {{
-  write_status failed "$1" "${{2:-}}" "${{3:-0}}"
-  exit 1
-}}
-hard_stop() {{
-  grep -Eqi 'quota|no space left on device|disk quota exceeded|permission denied|operation not permitted' "$1"
-}}
-module purge 2>/dev/null || true
-module load {nextflow_module} || stop_verification 'Required Nextflow module unavailable'
-module load Apptainer/1.2.5-GCCcore-12.3.0 || stop_verification 'Apptainer module unavailable'
-export NXF_HOME="$ENV_ROOT/cache/nextflow"
-export NXF_APPTAINER_CACHEDIR="$ENV_ROOT/cache/apptainer"
-export NXF_SINGULARITY_CACHEDIR="$ENV_ROOT/cache/apptainer"
-export APPTAINER_CACHEDIR="$ENV_ROOT/cache/apptainer"
-export NXF_OPTS='-Xms1g -Xmx4g'
-export TMPDIR="$ENV_DIR/tmp"
-rm -f "$ENV_DIR/verification/verified" "$ENV_DIR/verification/failed"
-
-PIPELINE_WORKFLOW=$(cat "$ENV_DIR/workflow.path" 2>/dev/null || true)
-case "$PIPELINE_WORKFLOW" in "$ENV_DIR"/offline_bundle/*) ;; *) PIPELINE_WORKFLOW="";; esac
-if test -z "$PIPELINE_WORKFLOW" || ! test -f "$PIPELINE_WORKFLOW/nextflow.config"; then
-  stop_verification 'Offline workflow bundle is missing; prepare the environment again'
-fi
-if ! find "$ENV_ROOT/cache/apptainer" -type f -size +0c -print -quit 2>/dev/null | grep -q .; then
-  stop_verification 'Offline image cache is missing; prepare the environment again'
-fi
-write_status queued 'Verifying pipeline' '' 1
-job_id=$(sbatch --parsable "$ENV_DIR/verify.sbatch") || stop_verification 'Could not submit verification job'
-job_id=${{job_id%%;*}}
-write_status queued 'Verifying pipeline' "$job_id" 1
-while queue_state=$(squeue -h -j "$job_id" -o '%T' 2>/dev/null) && test -n "$queue_state"; do
-  case "$queue_state" in
-    RUNNING|COMPLETING) write_status running 'Testing offline pipeline and images' "$job_id" 1;;
-    *) write_status queued 'Verifying pipeline' "$job_id" 1;;
-  esac
-  sleep 10
-done
-job_state=$(sacct -j "$job_id" -n -X -o State 2>/dev/null | awk 'NF {{print $1; exit}}')
-if printf '%s' "$job_state" | grep -q '^COMPLETED'; then
-  date -Iseconds > "$ENV_DIR/verification/verified"
-  write_status verified 'Pipeline verified offline' "$job_id" 1
-  exit 0
-fi
-job_log="$ENV_DIR/logs/verify_${{job_id}}.log"
-if hard_stop "$job_log"; then stop_verification 'Storage quota or permission blocks verification' "$job_id" 1; fi
-if grep -Eqi 'image.*not found|failed to pull|unable to pull|no such file.*sif|container.*not found' "$job_log"; then
-  stop_verification 'Offline image cache is incomplete; prepare the environment again' "$job_id" 1
-fi
-stop_verification 'Offline verification failed; review verification log' "$job_id" 1
-"#,
-        nextflow_module = nextflow_module
+        nextflow_module = nextflow_module,
+        manifest_schema = REQUIRED_IMAGE_MANIFEST_SCHEMA
     )
 }
 
@@ -593,21 +447,9 @@ fn parse_environment_status(
     repo: &str,
     version: &str,
     nextflow_module: &str,
-) -> (
-    String,
-    Option<String>,
-    String,
-    String,
-    Option<String>,
-    Option<String>,
-    Vec<EnvironmentComponent>,
-) {
+) -> (String, Option<String>, Vec<EnvironmentComponent>) {
     let mut state = "unknown".to_string();
     let mut job_id = None;
-    let mut verification_state = "not_run".to_string();
-    let mut verification_message = "Pipeline not verified".to_string();
-    let mut verification_job_id = None;
-    let mut verified_at = None;
     let mut components = Vec::new();
     for line in output.lines() {
         // Older preparation scripts wrote the two characters `\t`; accept
@@ -629,39 +471,13 @@ fn parse_environment_status(
                 state: fields[3].trim().to_string(),
                 message: fields[4..].join("\t").trim().to_string(),
             }),
-            Some("GI_VERIFICATION") => {
-                verification_state = fields.get(1).unwrap_or(&"not_run").trim().to_string();
-                verification_message = fields
-                    .get(2)
-                    .unwrap_or(&"Pipeline not verified")
-                    .trim()
-                    .to_string();
-                verification_job_id = fields
-                    .get(3)
-                    .map(|value| value.trim())
-                    .filter(|value| !value.is_empty())
-                    .map(str::to_string);
-                verified_at = fields
-                    .get(4)
-                    .map(|value| value.trim())
-                    .filter(|value| !value.is_empty())
-                    .map(str::to_string);
-            }
             _ => {}
         }
     }
     if components.is_empty() {
         components = default_components(&state, repo, version, nextflow_module);
     }
-    (
-        state,
-        job_id,
-        verification_state,
-        verification_message,
-        verification_job_id,
-        verified_at,
-        components,
-    )
+    (state, job_id, components)
 }
 
 fn default_components(
@@ -707,7 +523,7 @@ fn default_components(
             id: "runtime".into(),
             label: "Runtime modules".into(),
             state: runtime_state.into(),
-            message: runtime_message.into(),
+            message: runtime_message,
         },
         EnvironmentComponent {
             id: "pipeline".into(),
@@ -789,75 +605,66 @@ mod tests {
         assert!(script.contains("nf-core pipelines download nf-core/rnaseq --revision 3.26.0"));
         assert!(script.contains("--container-system singularity"));
         assert!(script.contains("--container-cache-utilisation amend"));
-        assert!(script.contains("find \"$ENV_DIR/offline_bundle\" -mindepth 2 -maxdepth 3 -type f -name main.nf"));
+        assert!(script.contains(
+            "find \"$ENV_DIR/offline_bundle\" -mindepth 2 -maxdepth 3 -type f -name main.nf"
+        ));
         assert!(script.contains("printf '%s\\n' \"$workflow_dir\" > \"$ENV_DIR/workflow.path\""));
         assert!(script.contains("NXF_APPTAINER_CACHEDIR=\"$ENV_ROOT/cache/apptainer\""));
-        assert!(script.contains("nextflow run \"$workflow_dir\" -offline -profile test,apptainer -preview"));
+        assert!(script
+            .contains("nextflow run \"$workflow_dir\" -offline -profile test,apptainer -preview"));
+        assert!(script.contains("required-images.tsv"));
+        assert!(script.contains("required-images.schema"));
+        assert!(script.contains("docker://quay.io/$source_image"));
+        assert!(
+            script.contains("['\\\"][A-Za-z0-9._-]+/[A-Za-z0-9._/@+-]*:[A-Za-z0-9._@+-]+['\\\"]")
+        );
+        assert!(script.contains("s#['\\\"]\\$##"));
+        assert!(script.contains("apptainer pull \"$image_path\" \"$image_ref\""));
+        assert!(script.contains("apptainer inspect \"$image_path\""));
         assert!(!script.contains("nextflow pull"));
         assert!(!script.contains("#SBATCH"));
     }
 
     #[test]
-    fn inspection_preserves_component_progress() {
-        let (_, job_id, verification_state, _, _, verified_at, components) = parse_environment_status(
-            "GI_STATE\tpreparing\t12345\nGI_COMPONENT\truntime\tRuntime modules\tready\tNextflow and Apptainer available\nGI_COMPONENT\tpipeline\tPinned pipeline\tdownloading\tDownloading nf-core/rnaseq 3.26.0\nGI_VERIFICATION\tnot_run\tPipeline not verified\t",
-            "nf-core/rnaseq", "3.26.0", "Nextflow/25.10.2"
+    fn ready_bundle_requires_its_required_image_manifest() {
+        let script = inspection_script(
+            "/hpcfs/users/a1/GingerIsland/environment",
+            "/hpcfs/users/a1/GingerIsland/environment/bundles/rnaseq/3.26.0",
         );
-        assert_eq!(job_id.as_deref(), Some("12345"));
-        assert_eq!(verification_state, "not_run");
-        assert_eq!(verified_at, None);
-        assert_eq!(components[1].state, "downloading");
+        assert!(script.contains("image_manifest=\"$dir/required-images.tsv\""));
+        assert!(script.contains("image_manifest_schema=\"$dir/required-images.schema\""));
+        assert!(script.contains(&format!(
+            "= \"{}\" && test -s \"$image_manifest\"",
+            REQUIRED_IMAGE_MANIFEST_SCHEMA
+        )));
+        assert!(script.contains("while IFS=\"$(printf '\\t')\" read -r image_ref image_name"));
+        assert!(script.contains("test -s \"$root/cache/apptainer/$image_name\""));
+        assert!(!script.contains("find \"$root/cache/apptainer\" -type f -size +0c"));
     }
 
     #[test]
-    fn inspection_records_the_remote_verification_time() {
-        let (_, _, verification_state, _, _, verified_at, _) = parse_environment_status(
-            "GI_STATE\tready\t\nGI_VERIFICATION\tverified\tPipeline verified offline\t4812550\t2026-07-14T16:26:05+09:30",
+    fn inspection_preserves_component_progress() {
+        let (_, job_id, components) = parse_environment_status(
+            "GI_STATE\tpreparing\t12345\nGI_COMPONENT\truntime\tRuntime modules\tready\tNextflow and Apptainer available\nGI_COMPONENT\tpipeline\tPinned pipeline\tdownloading\tDownloading nf-core/rnaseq 3.26.0",
             "nf-core/rnaseq", "3.26.0", "Nextflow/25.10.2"
         );
-        assert_eq!(verification_state, "verified");
-        assert_eq!(verified_at.as_deref(), Some("2026-07-14T16:26:05+09:30"));
+        assert_eq!(job_id.as_deref(), Some("12345"));
+        assert_eq!(components[1].state, "downloading");
     }
 
     #[test]
     fn inspection_reads_legacy_literal_tab_status_files() {
-        let (_, _, _, _, _, _, components) = parse_environment_status(
+        let (_, _, components) = parse_environment_status(
             r"GI_STATE\tpreparing\t12345
 GI_COMPONENT\truntime\tRuntime modules\tready\tNextflow and Apptainer available
 GI_COMPONENT\tpipeline\tPinned pipeline\tdownloading\tDownloading 49 images",
-            "nf-core/rnaseq", "3.26.0", "Nextflow/25.10.2"
+            "nf-core/rnaseq",
+            "3.26.0",
+            "Nextflow/25.10.2",
         );
         assert_eq!(components[0].state, "ready");
         assert_eq!(components[1].state, "downloading");
         assert_eq!(components[1].message, "Downloading 49 images");
-    }
-
-    #[test]
-    fn verification_uses_only_the_local_bundle_on_slurm() {
-        let script = verification_job_script(
-            "/hpcfs/users/a1/GingerIsland/environment",
-            "/hpcfs/users/a1/GingerIsland/environment/bundles/rnaseq/3.26.0",
-            "Nextflow/25.10.2",
-        );
-        assert!(script.contains("nextflow run \"$PIPELINE_WORKFLOW\" -offline -profile test,apptainer"));
-        assert!(script.contains("export NXF_OFFLINE='true'"));
-        assert!(script.contains("process.executor = 'slurm'"));
-        assert!(script.contains("-resume"));
-        assert!(script.contains("#SBATCH --job-name=GI_verify"));
-    }
-
-    #[test]
-    fn verification_never_downloads_or_repairs_dependencies() {
-        let script = verification_coordinator_script(
-            "/hpcfs/users/a1/GingerIsland/environment",
-            "/hpcfs/users/a1/GingerIsland/environment/bundles/rnaseq/3.26.0",
-            "Nextflow/25.10.2",
-        );
-        assert!(script.contains("hard_stop"));
-        assert!(script.contains("Offline image cache is incomplete; prepare the environment again"));
-        assert!(!script.contains("nextflow pull"));
-        assert!(!script.contains("nf-core pipelines download"));
-        assert!(!script.contains("rm -rf"));
     }
 
     #[test]
@@ -866,39 +673,34 @@ GI_COMPONENT\tpipeline\tPinned pipeline\tdownloading\tDownloading 49 images",
         let rna_dir = "/hpcfs/users/a1/GingerIsland/environment/bundles/rnaseq/3.26.0";
         let cut_dir = "/hpcfs/users/a1/GingerIsland/environment/bundles/cutandrun/3.2.2";
 
-        let rna = preparation_script(root, rna_dir, "nf-core/rnaseq", "3.26.0", "Nextflow/25.10.2");
-        let cut_prepare = preparation_script(root, cut_dir, "nf-core/cutandrun", "3.2.2", "Nextflow/25.04.3");
-        let cut_verify = verification_job_script(root, cut_dir, "Nextflow/25.04.3");
-        let cut_coordinator = verification_coordinator_script(root, cut_dir, "Nextflow/25.04.3");
-
+        let rna = preparation_script(
+            root,
+            rna_dir,
+            "nf-core/rnaseq",
+            "3.26.0",
+            "Nextflow/25.10.2",
+        );
+        let cut_prepare = preparation_script(
+            root,
+            cut_dir,
+            "nf-core/cutandrun",
+            "3.2.2",
+            "Nextflow/25.04.3",
+        );
         assert!(rna.contains("module load Nextflow/25.10.2"));
         assert!(cut_prepare.contains("module load Nextflow/25.04.3"));
-        assert!(cut_verify.contains("module load Nextflow/25.04.3"));
-        assert!(cut_coordinator.contains("module load Nextflow/25.04.3"));
         assert!(!cut_prepare.contains("Nextflow/25.10.2"));
     }
 
     #[test]
     fn generated_environment_scripts_have_valid_bash_syntax() {
-        let scripts = [
-            preparation_script(
-                "/hpcfs/users/a1/GingerIsland/environment",
-                "/hpcfs/users/a1/GingerIsland/environment/bundles/rnaseq/3.26.0",
-                "nf-core/rnaseq",
-                "3.26.0",
-                "Nextflow/25.10.2",
-            ),
-            verification_job_script(
-                "/hpcfs/users/a1/GingerIsland/environment",
-                "/hpcfs/users/a1/GingerIsland/environment/bundles/rnaseq/3.26.0",
-                "Nextflow/25.10.2",
-            ),
-            verification_coordinator_script(
-                "/hpcfs/users/a1/GingerIsland/environment",
-                "/hpcfs/users/a1/GingerIsland/environment/bundles/rnaseq/3.26.0",
-                "Nextflow/25.10.2",
-            ),
-        ];
+        let scripts = [preparation_script(
+            "/hpcfs/users/a1/GingerIsland/environment",
+            "/hpcfs/users/a1/GingerIsland/environment/bundles/rnaseq/3.26.0",
+            "nf-core/rnaseq",
+            "3.26.0",
+            "Nextflow/25.10.2",
+        )];
         for script in scripts {
             let mut child = Command::new("bash")
                 .arg("-n")
@@ -928,7 +730,10 @@ GI_COMPONENT\tpipeline\tPinned pipeline\tdownloading\tDownloading 49 images",
     #[test]
     fn preparation_log_is_scoped_to_the_pinned_pipeline_bundle() {
         let path = preparation_log_path("a1", "rnaseq", "3.26.0").unwrap();
-        assert_eq!(path, "/hpcfs/users/a1/GingerIsland/environment/bundles/rnaseq/3.26.0/logs/prepare.log");
+        assert_eq!(
+            path,
+            "/hpcfs/users/a1/GingerIsland/environment/bundles/rnaseq/3.26.0/logs/prepare.log"
+        );
         assert!(preparation_log_path("../other", "rnaseq", "3.26.0").is_err());
     }
 

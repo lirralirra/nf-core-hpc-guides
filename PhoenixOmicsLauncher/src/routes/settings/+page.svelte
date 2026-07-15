@@ -13,7 +13,7 @@
   import { isTransientSshFailure, reconnectingNotice, remoteErrorDetail } from '$lib/domain/remoteStatus.js';
   import { pipelineList } from '$lib/pipelines';
   import { revealNextStep } from '$lib/utils/flowNavigation';
-  import { checkSharedEnvironment, inspectEnvironment, prepareEnvironment, tailPreparationLog, tailVerificationLog } from '$lib/tauri/api';
+  import { checkSharedEnvironment, inspectEnvironment, prepareEnvironment, tailPreparationLog } from '$lib/tauri/api';
   import type { EnvironmentLogSource, LogTail, PipelineEnvironment, PipelineId } from '$lib/types';
   import { AlertTriangle, CheckCircle2, ChevronDown, Copy, FileText, Loader2, RefreshCw, ServerCog } from 'lucide-svelte';
 
@@ -32,7 +32,7 @@
   let logSource = $state<EnvironmentLogSource | null>(null);
   let logLoading = $state(false);
   let diagnosticCopied = $state(false);
-  const preparationDiagnosis = $derived(diagnoseEnvironment(preparationLog?.lines ?? [], preparationLog?.source === 'verification' ? 'verification' : 'preparation'));
+  const preparationDiagnosis = $derived(diagnoseEnvironment(preparationLog?.lines ?? []));
   const sharedEnvironment = $derived(app.sharedEnvironment());
 
   function record(id: PipelineId, version: string) {
@@ -61,9 +61,7 @@
     if (!app.selectedAlias || !app.connection?.userId || logLoading) return;
     logLoading = true;
     try {
-      preparationLog = source === 'verification'
-        ? await tailVerificationLog(app.selectedAlias, app.connection.userId, id, version, 300)
-        : await tailPreparationLog(app.selectedAlias, app.connection.userId, id, version, 300);
+      preparationLog = await tailPreparationLog(app.selectedAlias, app.connection.userId, id, version, 300);
       logPipeline = id;
       logSource = source;
     } catch (cause) {
@@ -113,8 +111,6 @@
   function statusLabel(environment: PipelineEnvironment | null) {
     if (!environment || environment.state === 'unknown' || environment.state === 'needs_preparation') return 'Pipeline not prepared';
     if (environment.state === 'preparing') return 'Preparing pipeline';
-    if (verificationActive(environment)) return 'Verifying pipeline';
-    if (environment.state === 'ready' && environment.verificationState === 'failed') return 'Action required';
     if (environment.state === 'ready') return 'Pipeline ready';
     if (environment.state === 'failed') return 'Action required';
     return 'Checking pipeline';
@@ -155,12 +151,9 @@
       : busy === 'shared:check' || sharedEnvironmentState() === 'working' ? 'working'
       : 'action';
   }
-  function verificationActive(environment: PipelineEnvironment | null) {
-    return Boolean(environment && ['repairing', 'queued', 'running'].includes(environment.verificationState));
-  }
   function pipelinePhase(environment: PipelineEnvironment | null): 'action' | 'working' | 'done' {
-    if (environment?.state === 'preparing' || verificationActive(environment)) return 'working';
-    if (environment?.state === 'ready' && environment.verificationState !== 'failed') return 'done';
+    if (environment?.state === 'preparing') return 'working';
+    if (environment?.state === 'ready') return 'done';
     return 'action';
   }
   function operationIssue(summary: string, cause: unknown) {
@@ -173,16 +166,7 @@
     const phase = pipelinePhase(environment);
     if (phase === 'done') return 'success';
     if (phase === 'working') return 'warning';
-    return environment?.state === 'failed' || environment?.verificationState === 'failed' ? 'destructive' : 'secondary';
-  }
-  function activeLogSource(environment: PipelineEnvironment | null): EnvironmentLogSource {
-    return verificationActive(environment) || environment?.verificationState === 'failed' ? 'verification' : 'preparation';
-  }
-  function verifiedAt(environment: PipelineEnvironment | null) {
-    if (!environment?.verifiedAt) return null;
-    const date = new Date(environment.verifiedAt);
-    if (Number.isNaN(date.valueOf())) return null;
-    return new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+    return environment?.state === 'failed' ? 'destructive' : 'secondary';
   }
   async function checkEnvironment() {
     const alias = app.selectedAlias;
@@ -263,14 +247,14 @@
       if (busy || statusRefreshInFlight) return;
       const needsRefresh = pipelines.some((pipeline) => {
         const environment = record(pipeline.id, pipeline.version);
-        return !environment || environment.state === 'preparing' || ['repairing', 'queued', 'running'].includes(environment.verificationState);
+        return !environment || environment.state === 'preparing';
       });
       if (needsRefresh) void refreshPipelineStatuses();
       if (logPipeline) {
         const pipeline = pipelines.find((item) => item.id === logPipeline);
         const environment = pipeline && record(pipeline.id, pipeline.version);
-        if (pipeline && environment && (environment.state === 'preparing' || verificationActive(environment)) && logSource) {
-          void loadEnvironmentLog(pipeline.id, pipeline.version, activeLogSource(environment));
+        if (pipeline && environment && environment.state === 'preparing' && logSource) {
+          void loadEnvironmentLog(pipeline.id, pipeline.version, 'preparation');
         }
       }
     }, 8_000);
@@ -323,20 +307,19 @@
               {#if pipelinePhase(environment) === 'done'}<CheckCircle2 class="h-3.5 w-3.5" />{:else if pipelinePhase(environment) === 'working'}<Loader2 class="h-3.5 w-3.5 animate-spin" />{/if}
               {statusLabel(environment)}
             </Badge>
-            {#if verifiedAt(environment)}<span class="verification-time">Verified {verifiedAt(environment)}</span>{/if}
           </div>
           <div class="environment-actions">
             <button class="icon-button" type="button" onclick={() => refresh(pipeline.id, pipeline.version)} disabled={!app.connection?.ok || busy !== null} title="Refresh status" aria-label="Refresh environment status">
               <RefreshCw class={`h-4 w-4 ${busy === `${pipeline.id}:refresh` ? 'animate-spin' : ''}`} />
             </button>
             {#if pipelinePhase(environment) !== 'done'}
-              <OperationAction class="environment-primary-action" operation="pipelinePrepare" phase={busy === `${pipeline.id}:prepare` ? 'working' : pipelinePhase(environment)} workingLabel={verificationActive(environment) ? 'Verifying pipeline' : undefined} onclick={() => prepare(pipeline.id, pipeline.version)} disabled={!app.connection?.ok || (busy !== null && busy !== `${pipeline.id}:prepare`) || verificationActive(environment)}>
+              <OperationAction class="environment-primary-action" operation="pipelinePrepare" phase={busy === `${pipeline.id}:prepare` ? 'working' : pipelinePhase(environment)} onclick={() => prepare(pipeline.id, pipeline.version)} disabled={!app.connection?.ok || (busy !== null && busy !== `${pipeline.id}:prepare`)}>
                 {#snippet icon()}<ServerCog class="h-4 w-4" />{/snippet}
               </OperationAction>
             {/if}
           </div>
           {#if pipelinePhase(environment) === 'working'}
-            <div class="environment-progress"><Loader2 class="h-3.5 w-3.5 animate-spin" /><span>{environment?.state === 'preparing' ? environment?.message : environment?.verificationMessage}</span></div>
+            <div class="environment-progress"><Loader2 class="h-3.5 w-3.5 animate-spin" /><span>{environment?.message}</span></div>
           {/if}
           {#if environment?.environmentDir || environment?.components?.length}
             <details class="environment-details">
@@ -351,15 +334,15 @@
                 {/each}
               </div>
               <div class="preparation-log-actions">
-                <Button size="sm" variant="outline" onclick={() => toggleEnvironmentLog(pipeline.id, pipeline.version, activeLogSource(environment))} disabled={logLoading}>
+                <Button size="sm" variant="outline" onclick={() => toggleEnvironmentLog(pipeline.id, pipeline.version, 'preparation')} disabled={logLoading}>
                   {#if logLoading && logPipeline === pipeline.id}<Loader2 class="h-4 w-4 animate-spin" />{:else}<FileText class="h-4 w-4" />{/if}
-                  {logPipeline === pipeline.id && logSource === activeLogSource(environment) && preparationLog ? `Hide ${activeLogSource(environment)} log` : `View ${activeLogSource(environment)} log`}
+                  {logPipeline === pipeline.id && logSource === 'preparation' && preparationLog ? 'Hide preparation log' : 'View preparation log'}
                 </Button>
-                {#if logPipeline === pipeline.id && logSource === activeLogSource(environment) && preparationLog}
-                  <button class="icon-button log-refresh" type="button" onclick={() => loadEnvironmentLog(pipeline.id, pipeline.version, activeLogSource(environment))} disabled={logLoading} title="Refresh pipeline log" aria-label="Refresh pipeline log"><RefreshCw class={`h-4 w-4 ${logLoading ? 'animate-spin' : ''}`} /></button>
+                {#if logPipeline === pipeline.id && logSource === 'preparation' && preparationLog}
+                  <button class="icon-button log-refresh" type="button" onclick={() => loadEnvironmentLog(pipeline.id, pipeline.version, 'preparation')} disabled={logLoading} title="Refresh pipeline log" aria-label="Refresh pipeline log"><RefreshCw class={`h-4 w-4 ${logLoading ? 'animate-spin' : ''}`} /></button>
                 {/if}
               </div>
-              {#if logPipeline === pipeline.id && logSource === activeLogSource(environment) && preparationLog}
+              {#if logPipeline === pipeline.id && logSource === 'preparation' && preparationLog}
                 <div class="preparation-log">
                   <code>{preparationLog.path}</code>
                   <div class="diagnostic-summary">
@@ -415,7 +398,6 @@
   .pipeline-name code, .environment-path { color: hsl(var(--muted-foreground)); font-size: var(--ui-text-xs); }
   .pipeline-name code { display: block; }
   .environment-status { display: flex; min-width: 0; align-items: center; gap: .75rem; }
-  .verification-time { color: hsl(var(--muted-foreground)); font-size: var(--ui-text-xs); white-space: nowrap; }
   .environment-path { min-width: 0; overflow-wrap: anywhere; line-height: 1.45; }
   .environment-details { grid-column: 1 / -1; border-top: 1px solid hsl(var(--border)); padding-top: .65rem; }
   .environment-details summary { display: inline-flex; cursor: pointer; align-items: center; gap: .25rem; color: hsl(var(--muted-foreground)); font-size: var(--ui-text-xs); list-style: none; user-select: none; }
